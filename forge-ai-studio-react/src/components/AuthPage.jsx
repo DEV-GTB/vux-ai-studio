@@ -50,7 +50,9 @@ export default function AuthPage() {
     <div className="auth-page">
       <div className="auth-container">
         <div className="auth-header">
-          <img src="/vux-logo.png" alt="VUX AI" style={{ width: "64px", height: "64px", objectFit: "contain", margin: "0 auto 16px", display: "block" }} />
+          <div className="logo-animated" style={{ width: "64px", height: "64px", margin: "0 auto 16px" }}>
+            <img src="/vux-logo.png" alt="VUX AI" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center center", borderRadius: "12px" }} />
+          </div>
           <h1>VUX AI Studio</h1>
           <p>Sign in to continue</p>
         </div>

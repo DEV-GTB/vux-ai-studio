@@ -35,7 +35,9 @@ function PageLoader() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-forge-bg text-forge-text">
       <div className="flex flex-col items-center gap-6 max-w-md text-center px-6">
-        <img src="/vux-logo.png" alt="VUX AI" className="h-16 w-16 animate-pulse" style={{ objectFit: 'contain' }} />
+        <div className="logo-animated" style={{ width: "64px", height: "64px" }}>
+          <img src="/vux-logo.png" alt="VUX AI" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center center", borderRadius: "12px" }} />
+        </div>
         <div className="flex flex-col items-center gap-2">
           <span className="text-sm text-forge-textMuted">Loading workspace…</span>
           <div className="flex gap-1">
