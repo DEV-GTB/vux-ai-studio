@@ -4,7 +4,7 @@
   "description": "A web app combining chat, code, and creative generation behind one UI powered by free AI services",
   "type": "module",
   "engines": {
-    "node": ">=18"
+    "node": ">=20.19.0"
   },
   "scripts": {
     "build": "npm install --prefix forge-ai-studio-react && npm --prefix forge-ai-studio-react run build",
