@@ -23,14 +23,14 @@ function PageLoader() {
     "✨ Did you know? VUX AI supports multiple AI providers",
     "🎯 Pro tip: Organize your projects with folders and tags",
   ]
-  const [tipIndex, setTipIndex] = React.useState(0)
+  const [tipIndex, setTipIndex] = useState(0)
 
-  React.useEffect(() => {
+  useEffect(() => {
     const interval = setInterval(() => {
       setTipIndex((prev) => (prev + 1) % tips.length)
     }, 3000)
     return () => clearInterval(interval)
-  }, [])
+  }, [tips.length])
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-forge-bg text-forge-text">
@@ -50,6 +50,35 @@ function PageLoader() {
       </div>
     </div>
   )
+}
+
+function AuthCallback({ onSuccess }) {
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const error = params.get('error_description') || params.get('error')
+    if (error) {
+      setFailed(true)
+      return
+    }
+    const token = params.get('access_token')
+    if (!token) {
+      setFailed(true)
+      return
+    }
+    localStorage.setItem('vux_supabase_token', token)
+    const refresh = params.get('refresh_token')
+    if (refresh) localStorage.setItem('vux_supabase_refresh', refresh)
+    const expiresIn = Number(params.get('expires_in')) || 3600
+    localStorage.setItem('vux_supabase_expires_at', String(Date.now() + expiresIn * 1000))
+    localStorage.setItem('vux_onboarded', 'true')
+    // Remove the token from the visible URL / browser history.
+    window.history.replaceState({}, document.title, '/home')
+    onSuccess()
+  }, [])
+
+  return failed ? <AuthPage /> : <PageLoader />
 }
 
 const PAGE_PATHS = {
@@ -101,7 +130,15 @@ function App() {
   })
   const [username, _setUsername] = useState(localStorage.getItem('vux_username') || 'Developer')
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return !!localStorage.getItem('vux_onboarded')
+    if (!localStorage.getItem('vux_onboarded')) return false
+    const expiresAt = Number(localStorage.getItem('vux_supabase_expires_at') || 0)
+    if (expiresAt && Date.now() > expiresAt) {
+      localStorage.removeItem('vux_onboarded')
+      localStorage.removeItem('vux_supabase_token')
+      localStorage.removeItem('vux_supabase_refresh')
+      return false
+    }
+    return true
   })
   const [theme, setTheme] = useState(() => localStorage.getItem('vux_theme') || 'dark')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -153,20 +190,14 @@ function App() {
       if (currentPage === 'terms') return <Terms onBack={() => setCurrentPage('landing')} />
       if (currentPage === 'auth') return <AuthPage />
       if (currentPage === 'auth-callback') {
-        // Handle OAuth callback - extract token from URL hash
-        const hash = window.location.hash
-        if (hash.includes('access_token')) {
-          const params = new URLSearchParams(hash.substring(1))
-          const token = params.get('access_token')
-          if (token) {
-            localStorage.setItem('vux_supabase_token', token)
-            localStorage.setItem('vux_onboarded', 'true')
-            setIsAuthenticated(true)
-            setCurrentPage('home')
-            return null
-          }
-        }
-        return <AuthPage />
+        return (
+          <AuthCallback
+            onSuccess={() => {
+              setIsAuthenticated(true)
+              setCurrentPage('home')
+            }}
+          />
+        )
       }
       return <Landing onGetStarted={handleGetStarted} onTerms={handleTerms} />
     }
