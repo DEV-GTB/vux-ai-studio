@@ -273,6 +273,13 @@ across Groq and Gemini first, and keep Cloudflare for images.
   profiles**. A row with that id should be present. If it is missing, re-run
   `supabase/schema.sql`; the trigger is defined there.
 
+> **Important gap:** the React app currently stores chat history and project
+> files in the browser's `localStorage`, not in the Supabase tables. The only
+> database write in the current app is the `profiles` row created by the auth
+> trigger. `conversations`, `messages`, `projects`, `files`, `generations`, and
+> `usage` stay empty until the frontend or backend is wired to them. The tables
+> and RLS policies are ready; the calls are not there yet.
+
 Email confirmation is currently **ON** (`mailer_autoconfirm: false`), so a new
 email user must click the link before they can sign in. Google and GitHub
 login are both enabled in Supabase. The GitHub **Client Secret** still needs
