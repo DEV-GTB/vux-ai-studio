@@ -141,12 +141,19 @@ function describe(result) {
 
 const PROBES = {
   text: [
-    { model: '@cf/qwen/qwen3.8-27b', body: { messages: [{ role: 'user', content: 'Say hi in three words.' }] } },
+    { model: '@cf/meta/llama-3.2-3b-instruct', body: { messages: [{ role: 'user', content: 'Say hi in three words.' }] } },
+    { model: '@cf/mistralai/mistral-small-3.1-24b-instruct', body: { messages: [{ role: 'user', content: 'Say hi in three words.' }] } },
+    { model: '@cf/openai/gpt-oss-20b', body: { messages: [{ role: 'user', content: 'Say hi in three words.' }] } },
     { model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', body: { messages: [{ role: 'user', content: 'Say hi in three words.' }] } },
-    { model: '@cf/qwen/qwen2.5-coder-32b-instruct', body: { messages: [{ role: 'user', content: 'Say hi.' }] } },
-    { model: 'fireworks/ember-1', body: { messages: [{ role: 'user', content: 'Say hi.' }], max_tokens: 64 } },
-    { model: 'google/gemini-4-argon', body: { contents: [{ role: 'user', parts: [{ text: 'Say hi.' }] }] } },
-    { model: 'xai/grok-4.7', body: { messages: [{ role: 'user', content: 'Say hi.' }] } },
+    { model: '@cf/qwen/qwen3.8-27b', body: { messages: [{ role: 'user', content: 'Say hi in three words.' }] } },
+  ],
+
+  coding: [
+    { model: '@cf/qwen/qwen2.5-coder-32b-instruct', body: { messages: [{ role: 'user', content: 'Write a one-line JavaScript add function.' }], max_tokens: 120 } },
+    { model: '@cf/openai/gpt-oss-20b', body: { messages: [{ role: 'user', content: 'Write a one-line JavaScript add function.' }], max_tokens: 120 } },
+    { model: '@cf/mistralai/mistral-small-3.1-24b-instruct', body: { messages: [{ role: 'user', content: 'Write a one-line JavaScript add function.' }], max_tokens: 120 } },
+    { model: '@cf/meta/llama-3.2-3b-instruct', body: { messages: [{ role: 'user', content: 'Write a one-line JavaScript add function.' }], max_tokens: 120 } },
+    { model: '@cf/qwen/qwen3.8-27b', body: { messages: [{ role: 'user', content: 'Write a one-line JavaScript add function.' }], max_tokens: 120 } },
   ],
 
   embeddings: [
@@ -157,17 +164,10 @@ const PROBES = {
   tts: [
     { model: '@cf/deepgram/aura-2-en', body: { text: 'This is a short audio probe.' } },
     { model: '@cf/deepgram/aura-1', body: { text: 'This is a short audio probe.' } },
-    { model: '@cf/myshell-ai/melotts', body: { prompt: 'This is a short audio probe.' } },
-    { model: 'google/gemini-3.8-flash-lite-tts', body: { text: 'This is a short audio probe.' } },
-    { model: 'elevenlabs/eleven-v3', body: { text: 'This is a short audio probe.', voice_id: 'JBFqnCBsd6RMkjVDRZzb', output_format: 'mp3_44100_128' } },
   ],
 
   stt: [
     { model: '@cf/openai/whisper-large-v3-turbo', body: { audio: 'UklGRigAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=' } },
-    { model: '@cf/openai/whisper', body: { audio: 'UklGRigAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=' } },
-    { model: 'assemblyai/universal-3.5-pro', body: { audio_url: 'https://cdn.openai.com/API/docs/audio/alloy.wav' } },
-    { model: 'openai/gpt-4o-transcribe', body: { file: 'https://cdn.openai.com/API/docs/audio/alloy.wav' } },
-    { model: 'xai/grok-stt', body: { url: 'https://storage.googleapis.com/cloud-samples-data/speech/brooklyn_bridge.mp3' } },
   ],
 
   music: [
@@ -176,11 +176,8 @@ const PROBES = {
   ],
 
   image: [
-    { model: '@cf/leonardo/phoenix-1.0', body: { prompt: 'A simple red circle on a white background.' } },
-    { model: '@cf/lykon/dreamshaper-8-lcm', body: { prompt: 'A simple red circle on a white background.' } },
-    { model: '@cf/black-forest-labs/flux-1-schnell', body: { prompt: 'A simple red circle on a white background.' } },
-    { model: 'google/nano-banana-2.1', body: { prompt: 'A simple red circle on a white background.' } },
-    { model: 'recraft/recraftv4-1-flash', body: { prompt: 'A simple red circle on a white background.' } },
+    { model: '@cf/black-forest-labs/flux-1-schnell', body: { prompt: 'A blue square on a white background.', steps: 4 } },
+    { model: '@cf/leonardo/phoenix-1.0', body: { prompt: 'A blue square on a white background.' } },
   ],
 
   'image-edit': [
@@ -207,7 +204,10 @@ async function probeCartesiaTts() {
     },
     body: JSON.stringify({
       model_id: process.env.CARTESIA_MODEL || 'sonic-3.6',
-      voice_id: process.env.CARTESIA_VOICE || 'db6b0ed5-d5d3-463d-ae85-518a07d3c2b4',
+      voice: {
+        mode: 'id',
+        id: process.env.CARTESIA_VOICE || 'db6b0ed5-d5d3-463d-ae85-518a07d3c2b4',
+      },
       transcript: 'This is a short audio probe.',
       output_format: { container: 'wav', encoding: 'pcm_s16le', sample_rate: 44100 },
     }),

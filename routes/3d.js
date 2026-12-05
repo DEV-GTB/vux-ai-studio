@@ -328,50 +328,49 @@ router.post('/', async (req, res) => {
     }
   }
 
-  // Built-in fallback: generate a simple 3D model (cube/sphere/pyramid) from the
-  // prompt. No external API, no local hosting, no API key required. Always works.
-  try {
-    return sendGlb(res, generateSimple3DModel(prompt.trim()));
-  } catch (error) {
-    remember(error);
-    console.error('[3d] simple model generation failed.', error?.message || 'provider-error');
-  }
-
-  // Built-in fallback: generate a simple 3D model (cube/sphere/pyramid) from the
-  // prompt. No external API, no local hosting, no API key required. Always works.
-  try {
-    return sendGlb(res, generateSimple3DModel(prompt.trim()));
-  } catch (error) {
-    remember(error);
-    console.error('[3d] simple model generation failed.', error?.message || 'provider-error');
-  }
-
+  // A self-hosted Threestudio or Trellis endpoint, when one is configured.
   try {
     const threeStudioBase = getThreeStudioBase();
     const trellisEndpoint = process.env.TRELLIS_ENDPOINT;
-    if (!threeStudioBase && (!trellisEndpoint || trellisEndpoint === 'https://your-trellis-endpoint')) {
-      // A provider that answered with a reason is more useful than a message
-      // about a service that was never configured.
-      if (providerErrors.length) return send3dError(res, providerErrors[0], 'text generation', providerErrors.slice(1));
-      return res.status(503).json({ error: '3D generation is not configured. Set THREE_STUDIO_URL to a running Threestudio service.' });
+    const hasTrellis = Boolean(trellisEndpoint && trellisEndpoint !== 'https://your-trellis-endpoint');
+    if (threeStudioBase || hasTrellis) {
+      const endpoint = threeStudioBase ? new URL('/generate', threeStudioBase) : new URL(trellisEndpoint);
+      const requestBody = threeStudioBase ? { prompt: prompt.trim() } : { inputs: prompt.trim() };
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(requestBody),
+      });
+
+      const glb = await readGlbResponse(response, threeStudioBase);
+      return sendGlb(res, glb);
     }
-
-    const endpoint = threeStudioBase ? new URL('/generate', threeStudioBase) : new URL(trellisEndpoint);
-    const requestBody = threeStudioBase ? { prompt: prompt.trim() } : { inputs: prompt.trim() };
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(requestBody),
-    });
-
-    const glb = await readGlbResponse(response, threeStudioBase);
-    return sendGlb(res, glb);
   } catch (error) {
     remember(error);
-    return send3dError(res, providerErrors[0] || error, 'text generation', providerErrors.slice(1));
+    console.error('[3d] self-hosted text generation failed.', error?.status || error?.message || 'provider-error');
   }
+
+  // Built-in last resort: a simple procedural model (cube, sphere, pyramid)
+  // chosen from the prompt. It needs no API, no key, and no network, so the
+  // 3D menu still returns a usable GLB when every AI provider is out of
+  // credits. Set SIMPLE_3D_FALLBACK=0 to require a real provider instead.
+  if (process.env.SIMPLE_3D_FALLBACK !== '0') {
+    try {
+      return sendGlb(res, generateSimple3DModel(prompt.trim()));
+    } catch (error) {
+      remember(error);
+      console.error('[3d] simple model generation failed.', error?.message || 'provider-error');
+    }
+  }
+
+  // A provider that answered with a reason is more useful than a message
+  // about a service that was never configured.
+  if (providerErrors.length) {
+    return send3dError(res, providerErrors[0], 'text generation', providerErrors.slice(1));
+  }
+  return res.status(503).json({ error: '3D generation is not configured. Set THREE_STUDIO_URL to a running Threestudio service.' });
 });
 
 router.post('/image-to-3d', parseImageUpload, async (req, res) => {

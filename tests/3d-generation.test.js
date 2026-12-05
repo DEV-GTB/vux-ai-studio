@@ -17,6 +17,7 @@ const originalEnvironment = {
   TRELLIS_ENDPOINT: process.env.TRELLIS_ENDPOINT,
   TRIPO_API_KEY: process.env.TRIPO_API_KEY,
   HF_3D_ENABLED: process.env.HF_3D_ENABLED,
+  SIMPLE_3D_FALLBACK: process.env.SIMPLE_3D_FALLBACK,
 };
 const testGlb = Buffer.concat([Buffer.from('glTF'), Buffer.alloc(8)]);
 
@@ -39,6 +40,8 @@ beforeEach(() => {
   delete process.env.TRIPO_API_KEY;
   // The Hugging Face space is a provider of its own and is tested on its own.
   process.env.HF_3D_ENABLED = '0';
+  // The procedural fallback would hide the provider errors these tests check.
+  process.env.SIMPLE_3D_FALLBACK = '0';
 });
 
 function glbResponse() {
@@ -200,4 +203,21 @@ test('Tripo insufficient credits returns an actionable payment status', async ()
 
   assert.equal(response.status, 402);
   assert.match((await response.json()).error, /Tripo generation credits/);
+});
+
+test('the procedural fallback returns a valid GLB when every provider is unavailable', async () => {
+  // No Tripo key, no space, no self-hosted endpoint: the built-in model is
+  // the only thing left. It must answer with a real GLB, not an error.
+  process.env.SIMPLE_3D_FALLBACK = '1';
+  const response = await nativeFetch(`${baseUrl}/api/3d`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt: 'A small ceramic vase' }),
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'model/gltf-binary');
+  const glb = Buffer.from(await response.arrayBuffer());
+  assert.ok(glb.length >= 12, 'the fallback must return GLB bytes');
+  assert.equal(glb.toString('ascii', 0, 4), 'glTF');
 });

@@ -4,6 +4,10 @@
   "installCommand": "npm install",
   "outputDirectory": "forge-ai-studio-react/dist",
   "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://vux-ai-studio-dr5j.onrender.com/api/$1"
+    },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

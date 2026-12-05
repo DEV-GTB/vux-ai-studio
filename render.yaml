@@ -3,7 +3,7 @@ services:
     name: vux-ai-studio
     env: node
     plan: free
-    buildCommand: npm install && npm run build
+    buildCommand: npm install
     startCommand: npm start
     autoDeploy: true
     healthCheckPath: /api/health
@@ -26,6 +26,8 @@ services:
         sync: false
       - key: GEMINI_MODEL
         sync: false
+      - key: GEMINI_FALLBACK_MODEL
+        sync: false
       - key: GEMINI_IMAGE_MODEL
         sync: false
       - key: GEMINI_VISION_MODEL
@@ -34,15 +36,22 @@ services:
         sync: false
       - key: GROQ_CHAT_MODEL
         sync: false
-      - key: CLOUDFLARE_API_TOKEN
+      # Cloudflare account 1 (text, coding, image)
+      - key: CLOUDFLARE_ACCOUNT_ID_1
         sync: false
-      - key: CLOUDFLARE_ACCOUNT_ID
+      - key: CLOUDFLARE_API_KEY_1
         sync: false
-      - key: CLOUDFLARE_CHAT_MODEL
+      # Cloudflare account 2 (second daily neuron budget, image)
+      - key: CLOUDFLARE_ACCOUNT_ID_2
         sync: false
-      - key: CLOUDFLARE_CODE_MODELS
+      - key: CLOUDFLARE_API_KEY_2
         sync: false
-      - key: CLOUDFLARE_IMAGE_MODEL
+      # Optional overrides; the built-in defaults are used when unset.
+      - key: CLOUDFLARE_TEXT_MODELS
+        sync: false
+      - key: CLOUDFLARE_CODING_MODELS
+        sync: false
+      - key: CLOUDFLARE_IMAGE_MODELS
         sync: false
       - key: HF_TOKEN
         sync: false
@@ -54,17 +63,53 @@ services:
         sync: false
       - key: HF_VISION_FALLBACK_MODEL
         sync: false
+      - key: HF_3D_ENABLED
+        value: "1"
+      - key: HF_3D_SPACE
+        sync: false
+      - key: HF_3D_TEXT_SPACE
+        sync: false
       - key: TOGETHER_API_KEY
         sync: false
       - key: MISTRAL_API_KEY
+        sync: false
+      - key: FAL_API_KEY
+        sync: false
+      - key: CARTESIA_API_KEY
+        sync: false
+      - key: CARTESIA_MODEL
+        sync: false
+      - key: CARTESIA_VOICE
+        sync: false
+      - key: CARTESIA_VERSION
+        sync: false
+      - key: POLLINATIONS_API_KEY
         sync: false
       - key: TRIPO_API_KEY
         sync: false
       - key: TRIPO_MODEL
         sync: false
+      # Procedural GLB fallback so the 3D menu answers even when every AI
+      # provider is out of credits. Set to 0 to require a real provider.
+      - key: SIMPLE_3D_FALLBACK
+        value: "1"
+      - key: THREE_FREE_PROVIDER
+        value: "1"
       - key: THREE_STUDIO_URL
         sync: false
       - key: TRELLIS_ENDPOINT
+        sync: false
+      - key: NEWSAPI_KEY
+        sync: false
+      - key: NEWSDATA_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: PIXABAY_API_KEY
+        sync: false
+      - key: SEARXNG_URL
+        sync: false
+      - key: JINA_API_KEY
         sync: false
       - key: NEXUS_DEVICE_ID
         value: your_device_id_here

@@ -17,27 +17,23 @@ GitHub  ──►  Vercel (frontend, static)
 
 ---
 
-## Part 0 — What is broken right now (checked on 3 Dec 2026)
+## Part 0 — Current status (checked on 5 Dec 2026)
 
 | Item | Status | Meaning |
 |---|---|---|
 | Supabase project `yzesegutwydukjcraeud` | ✅ Reachable | Auth API answers (`/auth/v1/settings`) |
-| Database tables | ❌ **Missing** | Every table returns `PGRST205: Could not find the table` |
-| Google login | ✅ Enabled in Supabase | Client ID is configured |
-| GitHub login | ⚠️ Enabled but placeholder credentials | Needs a real GitHub OAuth App |
+| Database tables | ✅ **Created** | All 8 tables return HTTP 200. `profiles` is still empty until someone signs up |
+| Google login | ✅ Enabled in Supabase | Client ID and secret configured |
+| GitHub login | ⚠️ Enabled, secret not confirmed | Paste the real GitHub OAuth secret in Supabase |
 | Vercel frontend | ✅ **Live** | `https://vux-ai-studio-two.vercel.app` loads |
-| Backend API deployment | ❌ **Not deployed** | The frontend calls `/api/*` and nothing answers |
+| Backend API | ✅ **Live** | `https://vux-ai-studio-dr5j.onrender.com/api/health` answers |
+| AI provider keys on Render | ❌ **Not set** | Health shows every provider `false` until the keys below are pasted |
 | Email confirmation | ⚠️ ON | New email users must click a link before signing in |
 
-So the answer to “is the server/DB setup correct?” is **no — not yet**.
-The code is mostly ready; three things were never completed:
+The infrastructure exists. The remaining work is configuration, not code:
+paste the AI keys into Render, redeploy, then test a signup so the database
+records the first user.
 
-1. The SQL schema was never executed in Supabase.
-2. The Vercel project was deleted (or lives in a team this account cannot see).
-3. The Node backend was never deployed.
-
-Follow Parts 1–4 below in order. Each part ends with a **✅ Check** so you know
-it worked before moving on.
 
 ---
 
@@ -196,45 +192,73 @@ You must **not** see `.env`, `node_modules`, `dist`, or `.vercel`.
 2. Click **New → Web Service**.
 3. Connect the `DEV-GTB/vux-ai-studio` repository.
 4. Use these settings:
-   - **Name:** `vux-ai-studio-api` (or anything you like)
+   - **Name:** `vux-ai-studio` (the live service is `vux-ai-studio-dr5j`)
    - **Region:** closest to you
    - **Branch:** `main`
    - **Root Directory:** leave **empty**
    - **Runtime:** `Node`
-   - **Build Command:** `npm install && npm run build`
+   - **Build Command:** `npm install`
    - **Start Command:** `npm start`
+   - **Health Check Path:** `/api/health`
    - **Instance Type:** Free
 5. Click **Create Web Service**.
 
-> `render.yaml` already contains most of this. You can instead use
-> **New → Blueprint** and pick the repo, but creating the Web Service manually
-> is easier to understand the first time.
+> The backend serves only the API. The React frontend is built and hosted by
+> Vercel, so Render does **not** need `npm run build`.
 
 ### 3.2 Add environment variables
 
 In Render → your service → **Environment → Add Environment Variable**.
-Add the ones you actually use (empty keys are fine to omit):
+The four AI providers below are enough to make Chat, Studio, Image, and 3D
+work. Keys you do not have can be omitted.
 
 | Key | Value |
 |---|---|
 | `NODE_ENV` | `production` |
-| `ALLOWED_ORIGIN` | `https://vux-ai-studio-two.vercel.app` (your real Vercel URL) |
-| `CLOUDFLARE_ACCOUNT_ID` | your Cloudflare account id |
-| `CLOUDFLARE_API_TOKEN` | your Cloudflare token |
-| `HF_TOKEN` | your Hugging Face token |
+| `NODE_VERSION` | `22` |
+| `ALLOWED_ORIGIN` | `https://vux-ai-studio-two.vercel.app` |
 | `GEMINI_API_KEY` | your Google Gemini key |
-| `POLLINATIONS_API_KEY` | your Pollinations key (`sk_…`) |
-| `TRIPO_API_KEY` | optional (3D) |
+| `GROQ_API_KEY` | your Groq key |
+| `CLOUDFLARE_ACCOUNT_ID_1` | first Cloudflare account id |
+| `CLOUDFLARE_API_KEY_1` | first Cloudflare API token |
+| `CLOUDFLARE_ACCOUNT_ID_2` | second Cloudflare account id |
+| `CLOUDFLARE_API_KEY_2` | second Cloudflare API token |
+| `HF_TOKEN` | your Hugging Face token |
+| `SIMPLE_3D_FALLBACK` | `1` |
+| `RATE_LIMIT_WINDOW_MS` | `900000` |
+| `RATE_LIMIT_MAX` | `40` |
 
-> Stage 1 of this project says Cloudflare is the default text provider and
-> Hugging Face `Qwen/Qwen3-235B-A22B-Instruct-2507` is the default chat model.
-> Keep the matching `CLOUDFLARE_CHAT_MODEL` / `HF_CHAT_MODEL` variables if the
-> code reads them in your deployment.
+Optional, only if you have them:
+
+| Key | Purpose |
+|---|---|
+| `POLLINATIONS_API_KEY` | keyless Pollinations now returns 401, so a key is required for that fallback |
+| `TRIPO_API_KEY` | real AI 3D; the current key has no credits |
+| `FAL_API_KEY` | paid image fallback |
+| `CARTESIA_API_KEY` | text-to-speech |
+| `APP_ACCESS_CODE` | adds an access-code gate to the API |
+
+> Cloudflare account 1 is used first and account 2 second. Each account has its
+> own daily free neuron allowance, which is why two accounts are listed.
+> The legacy names `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` still work
+> as a fallback for account 1.
+
+Click **Save Changes**. Render redeploys automatically.
+
+**✅ Check:** open:
+
+```
+https://vux-ai-studio-dr5j.onrender.com/api/health
+```
+
+`providers` must show `"gemini":true`, `"groq":true`, and `"cloudflare":true`.
+`huggingface` is `true` when `HF_TOKEN` is set, but its free inference quota is
+currently exhausted, so it is a last resort.
 
 ### 3.3 Wait for the first deploy
 
-Render installs packages, runs the frontend build, then starts `server.js`.
-The first build can take 5–10 minutes.
+Render installs packages and starts `server.js`. The first build can take a
+few minutes.
 
 **✅ Check:** open:
 
@@ -265,7 +289,8 @@ Also note: `data/` (feedback, memory, news cache) uses the local disk, which is
 
 ## Part 4 — Deploy the frontend to Vercel
 
-The old Vercel project no longer exists. Create it again:
+The live project is `https://vux-ai-studio-two.vercel.app`. If you ever need
+to recreate it:
 
 1. Open <https://vercel.com/new>.
 2. Import the `DEV-GTB/vux-ai-studio` repository.
@@ -283,30 +308,34 @@ The old Vercel project no longer exists. Create it again:
 |---|---|
 | `VITE_SUPABASE_URL` | `https://yzesegutwydukjcraeud.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | your `sb_publishable_…` key |
-| `VITE_API_BASE_URL` | your Render URL, e.g. `https://vux-ai-studio-api.onrender.com` |
+| `VITE_API_BASE_URL` | optional: `https://vux-ai-studio-dr5j.onrender.com` |
 
-   `VITE_API_BASE_URL` must have **no trailing slash**.
+   `VITE_API_BASE_URL` must have **no trailing slash**. If it is omitted, the
+   frontend calls `/api/*` on its own domain and `vercel.json` proxies those
+   requests to the Render service. That proxy is what keeps the deployment
+   working without a build-time variable.
 5. Click **Deploy**.
 6. Copy the production URL Vercel gives you.
 
 ### 4.1 After the first deploy
 
-1. Go back to **Supabase → Authentication → URL Configuration** and replace
-   `https://vux-ai-studio-two.vercel.app` with the URL Vercel just gave you.
-   Add `http://localhost:5173/**` as well if you develop locally.
+1. Go back to **Supabase → Authentication → URL Configuration** and set the
+   **Site URL** to `https://vux-ai-studio-two.vercel.app`. Add the same URL with
+   `/**` to **Redirect URLs**, plus `http://localhost:5173/**` for local work.
 2. In **Render → Environment**, set `ALLOWED_ORIGIN` to the same Vercel URL.
 3. Render redeploys automatically after saving env vars.
 
 > Why `forge-ai-studio-react/vercel.json` exists: it rewrites every unknown
-> path to `index.html`. Without it, opening `https://your-site.vercel.app/auth`
-> directly (or refreshing the page) returns a 404.
+> path to `index.html` (so `/auth` works on a refresh) and forwards `/api/*`
+> to the Render service. Without the API rewrite, the static site would answer
+> `/api/health` with HTML instead of JSON.
 
 **✅ Check (frontend):**
 
 - `https://YOUR-SITE.vercel.app/` → landing page, full desktop width.
 - `https://YOUR-SITE.vercel.app/auth` → login page (direct load, no 404).
-- `https://YOUR-SITE.vercel.app/api/health` → should **not** be used; the API is
-  on Render. Use the Render URL for that.
+- `https://YOUR-SITE.vercel.app/api/health` → JSON from Render. The same
+  response is available at the Render URL directly.
 
 **✅ Check (end to end):**
 

@@ -32,6 +32,9 @@ import trainingRouter from './routes/training.js';
 import knowledgeRouter from './routes/knowledge.js';
 import feedbackRouter from './routes/feedback.js';
 import { seedDefaultKnowledge } from './lib/knowledgeStore.js';
+import { hasCloudflareAccounts } from './lib/cloudflare.js';
+import { hasGemini, hasHuggingFace } from './lib/providers.js';
+import { hasGroq } from './lib/llama-whisper.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -149,23 +152,35 @@ app.use((req, res, next) => {
   next();
 });
 
+// Reads the same credential helpers the routes use. A deployment that only
+// sets CLOUDFLARE_ACCOUNT_ID_1/CLOUDFLARE_API_KEY_1 used to report
+// cloudflare:false here even though generation worked, because this endpoint
+// looked only at the legacy variable names.
+function getProviderStatus() {
+  return {
+    gemini: hasGemini(),
+    huggingface: hasHuggingFace(),
+    groq: hasGroq(),
+    cloudflare: hasCloudflareAccounts(),
+  };
+}
+
 app.get('/api/health', (req, res) => {
+  const providers = getProviderStatus();
   res.json({
     status: 'ok',
     uptimeSeconds: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV || 'development',
-    providers: {
-      gemini: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here'),
-      huggingface: Boolean(process.env.HF_TOKEN && process.env.HF_TOKEN !== 'your_huggingface_api_key_here'),
-      groq: Boolean(process.env.GROQ_API_KEY && process.env.GROQ_API_KEY !== 'your_groq_api_key_here'),
-      cloudflare: Boolean(process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_API_TOKEN !== 'your_cloudflare_api_token_here' && process.env.CLOUDFLARE_ACCOUNT_ID),
-    },
+    providers,
+    anyProvider: Object.values(providers).some(Boolean),
   });
 });
 
 app.get('/api/ready', (req, res) => {
-  res.json({ ready: true, timestamp: new Date().toISOString() });
+  const providers = getProviderStatus();
+  const ready = Object.values(providers).some(Boolean);
+  res.status(ready ? 200 : 503).json({ ready, providers, timestamp: new Date().toISOString() });
 });
 
 app.get('/metrics', async (req, res) => {

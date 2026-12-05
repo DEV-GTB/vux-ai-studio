@@ -66,6 +66,8 @@ before(() => {
   // The Tripo key is not set, so the space answers instead.
   delete process.env.TRIPO_API_KEY;
   delete process.env.THREE_FREE_PROVIDER;
+  // The procedural fallback would hide the provider errors these tests check.
+  process.env.SIMPLE_3D_FALLBACK = '0';
 });
 
 beforeEach(() => {
