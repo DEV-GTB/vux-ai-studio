@@ -239,12 +239,18 @@ across Groq and Gemini first, and keep Cloudflare for images.
 
 | Feature | Test | Result |
 |---|---|---|
-| Chat | `POST /api/chat` | ✅ `{"text":"CHAT_OK"}` |
-| Studio | `POST /api/code` | ✅ valid `create add.js` action |
-| Image | `POST /api/image` | ✅ 200, 246,935-byte PNG, `X-Vux-AI-Provider: Cloudflare @cf/black-forest-labs/flux-1-schnell` |
+| Chat | `POST /api/chat` | ✅ `{"text":"CHAT_OK"}` (Groq `qwen/qwen3.8-27b`) |
+| Studio | `POST /api/code` | ✅ valid `create add.js` action with working code |
+| Image | `POST /api/image` | ✅ 200, 246,935-byte PNG, `X-Vux-AI-Provider: Cloudflare @cf/black-forest-labs/flux-1-schnell` (earlier in the day) |
 | 3D | `POST /api/3d` | ✅ 200, 948-byte valid GLB (`glTF` magic) |
 | Health | `GET /api/health` | ✅ gemini, huggingface, groq, cloudflare all `true` |
 | Tests | `npm test` | ✅ 207 passed, 0 failed |
+
+> **Quota note:** by the end of testing both Cloudflare accounts had spent the
+> free 10,000 neurons. A repeat image request then returned 502, and a direct
+> call returned `429 … used up your daily free allocation`. The code is fine;
+> the free budget simply resets at midnight UTC. Chat and Studio kept working
+> because Groq answered them.
 
 ### Deployed
 
@@ -255,7 +261,12 @@ across Groq and Gemini first, and keep Cloudflare for images.
 | Vercel bundle contains Supabase URL + publishable key | ✅ |
 | Render `/api/health` | ✅ 200 JSON |
 | Render providers | ❌ all `false` until the environment variables are pasted |
-| Vercel `/api/health` | ⚠️ still HTML until the new rewrite is deployed |
+| Vercel `/api/health` | ✅ 200 JSON — the rewrite now forwards to Render |
+| Vercel `/api/config` | ✅ 200 JSON |
+| Vercel `/api/chat` | ✅ reaches Render (`{"error":"messages array is required"}` proves the proxy) |
+
+The Vercel → Render hop is confirmed: `https://vux-ai-studio-two.vercel.app/api/health`
+returns the exact JSON produced by Render, not the React `index.html`.
 
 ---
 
