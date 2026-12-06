@@ -10,7 +10,7 @@ can follow it top to bottom.
 
 | Layer | Service | Live address | Status |
 |---|---|---|---|
-| Frontend | Vercel (Vite/React) | https://vux-ai-studio-two.vercel.app | ✅ Live, `/` and `/auth` return 200 |
+| Frontend | Vercel (Vite/React) | https://vux-ai-studio.vercel.app | ✅ Live, `/` and `/auth` return 200 |
 | Backend API | Render (Node 22, free) | https://vux-ai-studio-dr5j.onrender.com | ✅ Live, `/api/health` returns 200 JSON |
 | Auth + database | Supabase | https://yzesegutwydukjcraeud.supabase.co | ✅ Reachable, all 8 tables exist |
 
@@ -37,7 +37,7 @@ Render directly.
 
 | Setting | Value |
 |---|---|
-| Vercel production URL | `https://vux-ai-studio-two.vercel.app` |
+| Vercel production URL | `https://vux-ai-studio.vercel.app` |
 | Render service URL | `https://vux-ai-studio-dr5j.onrender.com` |
 | Supabase project URL | `https://yzesegutwydukjcraeud.supabase.co` |
 | Supabase publishable key | `sb_publishable_U9kpf0EiL-eFxY3zZeYmnA_c7fhVdwV` (safe in the browser) |
@@ -78,7 +78,7 @@ React build.
 |---|---|
 | `NODE_ENV` | `production` |
 | `NODE_VERSION` | `22` |
-| `ALLOWED_ORIGIN` | `https://vux-ai-studio-two.vercel.app` |
+| `ALLOWED_ORIGIN` | `https://vux-ai-studio.vercel.app` |
 | `RATE_LIMIT_WINDOW_MS` | `900000` (15 minutes) |
 | `RATE_LIMIT_MAX` | `40` requests per window per IP |
 | `SIMPLE_3D_FALLBACK` | `1` (returns a procedural GLB when every AI 3D provider fails) |
@@ -265,7 +265,7 @@ across Groq and Gemini first, and keep Cloudflare for images.
 | Vercel `/api/config` | ✅ 200 JSON |
 | Vercel `/api/chat` | ✅ reaches Render (`{"error":"messages array is required"}` proves the proxy) |
 
-The Vercel → Render hop is confirmed: `https://vux-ai-studio-two.vercel.app/api/health`
+The Vercel → Render hop is confirmed: `https://vux-ai-studio.vercel.app/api/health`
 returns the exact JSON produced by Render, not the React `index.html`.
 
 ---
@@ -369,9 +369,9 @@ Measured Cloudflare neuron cost per request:
    `VITE_API_BASE_URL=https://vux-ai-studio-dr5j.onrender.com` as well.
 4. **Fix Supabase URLs.**
    **Authentication → URL Configuration**:
-   - Site URL: `https://vux-ai-studio-two.vercel.app`
-   - Redirect URLs: `https://vux-ai-studio-two.vercel.app/**`,
-     `https://vux-ai-studio-two.vercel.app/auth/callback`,
+   - Site URL: `https://vux-ai-studio.vercel.app`
+   - Redirect URLs: `https://vux-ai-studio.vercel.app/**`,
+     `https://vux-ai-studio.vercel.app/auth/callback`,
      `http://localhost:5173/**`
 5. **Finish GitHub login.**
    Paste the GitHub OAuth Client Secret into

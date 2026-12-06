@@ -25,7 +25,7 @@ GitHub  ──►  Vercel (frontend, static)
 | Database tables | ✅ **Created** | All 8 tables return HTTP 200. `profiles` is still empty until someone signs up |
 | Google login | ✅ Enabled in Supabase | Client ID and secret configured |
 | GitHub login | ⚠️ Enabled, secret not confirmed | Paste the real GitHub OAuth secret in Supabase |
-| Vercel frontend | ✅ **Live** | `https://vux-ai-studio-two.vercel.app` loads |
+| Vercel frontend | ✅ **Live** | `https://vux-ai-studio.vercel.app` loads |
 | Backend API | ✅ **Live** | `https://vux-ai-studio-dr5j.onrender.com/api/health` answers |
 | AI provider keys on Render | ❌ **Not set** | Health shows every provider `false` until the keys below are pasted |
 | Email confirmation | ⚠️ ON | New email users must click a link before signing in |
@@ -91,14 +91,14 @@ read the red error message, fix it, and run the file again.
 1. Go to **Authentication → URL Configuration**.
 2. **Site URL**:
    ```
-   https://vux-ai-studio-two.vercel.app
+   https://vux-ai-studio.vercel.app
    ```
    (replace it later with your real Vercel URL from Part 3)
 3. **Redirect URLs** — add each line separately, including the `/**`:
    ```
    http://localhost:5173/**
-   https://vux-ai-studio-two.vercel.app/**
-   https://vux-ai-studio-two.vercel.app/auth/callback
+   https://vux-ai-studio.vercel.app/**
+   https://vux-ai-studio.vercel.app/auth/callback
    ```
 4. Click **Save**.
 
@@ -127,7 +127,7 @@ You already have a Google Client ID. If you ever need to recreate it:
    ```
    https://yzesegutwydukjcraeud.supabase.co
    http://localhost:5173
-   https://vux-ai-studio-two.vercel.app
+   https://vux-ai-studio.vercel.app
    ```
 4. **Authorized redirect URI** (exactly this, it is Supabase, not your site):
    ```
@@ -141,7 +141,7 @@ You already have a Google Client ID. If you ever need to recreate it:
 1. Open <https://github.com/settings/developers> → **OAuth Apps → New OAuth App**.
 2. Fill in:
    - **Application name:** `VUX AI Studio`
-   - **Homepage URL:** `https://vux-ai-studio-two.vercel.app`
+   - **Homepage URL:** `https://vux-ai-studio.vercel.app`
    - **Authorization callback URL:**
      ```
      https://yzesegutwydukjcraeud.supabase.co/auth/v1/callback
@@ -216,7 +216,7 @@ work. Keys you do not have can be omitted.
 |---|---|
 | `NODE_ENV` | `production` |
 | `NODE_VERSION` | `22` |
-| `ALLOWED_ORIGIN` | `https://vux-ai-studio-two.vercel.app` |
+| `ALLOWED_ORIGIN` | `https://vux-ai-studio.vercel.app` |
 | `GEMINI_API_KEY` | your Google Gemini key |
 | `GROQ_API_KEY` | your Groq key |
 | `CLOUDFLARE_ACCOUNT_ID_1` | first Cloudflare account id |
@@ -289,7 +289,7 @@ Also note: `data/` (feedback, memory, news cache) uses the local disk, which is
 
 ## Part 4 — Deploy the frontend to Vercel
 
-The live project is `https://vux-ai-studio-two.vercel.app`. If you ever need
+The live project is `https://vux-ai-studio.vercel.app`. If you ever need
 to recreate it:
 
 1. Open <https://vercel.com/new>.
@@ -320,7 +320,7 @@ to recreate it:
 ### 4.1 After the first deploy
 
 1. Go back to **Supabase → Authentication → URL Configuration** and set the
-   **Site URL** to `https://vux-ai-studio-two.vercel.app`. Add the same URL with
+   **Site URL** to `https://vux-ai-studio.vercel.app`. Add the same URL with
    `/**` to **Redirect URLs**, plus `http://localhost:5173/**` for local work.
 2. In **Render → Environment**, set `ALLOWED_ORIGIN` to the same Vercel URL.
 3. Render redeploys automatically after saving env vars.

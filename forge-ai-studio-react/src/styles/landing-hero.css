@@ -1,0 +1,1094 @@
+/* ==========================================================================
+   VUX landing hero — holographic intelligence core
+   All motion is transform/opacity only. No animated filters or shadows.
+   ========================================================================== */
+
+.vux-hero {
+  --vux-panel-bg: rgba(9, 17, 43, 0.82);
+  --vux-panel-border: rgba(76, 153, 255, 0.42);
+  --vux-cyan: #4cd7f6;
+  --vux-blue: #38bdf8;
+  --vux-violet: #8b85f5;
+  --vux-lavender: #a78bfa;
+  --vux-ink: #eaf2ff;
+  --vux-muted: #b8c8de;
+  position: relative;
+  width: 100%;
+  overflow-x: clip;
+  background:
+    radial-gradient(ellipse 60% 46% at 78% 34%, rgba(76, 215, 246, 0.08), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 92% 66%, rgba(139, 133, 245, 0.08), transparent 72%);
+}
+
+.vux-hero__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+  align-items: center;
+  gap: clamp(16px, 2.6vw, 36px);
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: clamp(28px, 5vh, 56px) clamp(16px, 3vw, 32px) clamp(36px, 6vh, 72px);
+  min-height: clamp(500px, 64vh, 640px);
+}
+
+/* ---------------------------------------------------------------- copy ---- */
+
+.vux-hero__copy {
+  position: relative;
+  z-index: 2;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  animation: vux-copy-in 0.75s cubic-bezier(0.22, 0.85, 0.3, 1) both;
+}
+
+.vux-hero__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(76, 153, 255, 0.28);
+  background: rgba(19, 27, 46, 0.72);
+  color: #b9cdea;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.vux-hero__badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--vux-cyan);
+  box-shadow: 0 0 8px rgba(76, 215, 246, 0.9);
+  animation: vux-badge-pulse 2.6s ease-in-out infinite;
+}
+
+.vux-hero__badge-sep {
+  width: 1px;
+  height: 10px;
+  background: rgba(140, 170, 220, 0.35);
+}
+
+.vux-hero__title {
+  margin-top: 22px;
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  font-size: clamp(2.4rem, 4.1vw, 4rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  font-weight: 700;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  text-wrap: balance;
+}
+
+.vux-hero__title-accent {
+  margin-top: 6px;
+  background: linear-gradient(100deg, #7ce8ff 0%, #4cd7f6 38%, #a78bfa 82%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.vux-hero__lede {
+  margin-top: 20px;
+  max-width: 480px;
+  font-size: clamp(0.95rem, 1.15vw, 1.06rem);
+  line-height: 1.65;
+  color: var(--vux-muted);
+}
+
+.vux-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.vux-hero__cta {
+  border-radius: 10px;
+  padding: 12px 22px;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  gap: 6px;
+}
+
+.vux-hero__cta-ghost {
+  border-radius: 10px;
+  padding: 11px 20px;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+}
+
+.vux-hero__capabilities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 26px;
+  padding: 0;
+  list-style: none;
+}
+
+.vux-hero__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(38, 51, 74, 0.9);
+  background: rgba(19, 27, 46, 0.6);
+  color: #9fb6d6;
+  font-size: 11.5px;
+}
+
+.vux-hero__chip svg {
+  color: var(--vux-cyan);
+  opacity: 0.85;
+}
+
+/* --------------------------------------------------------------- scene ---- */
+
+.hero-scene {
+  --mini-size: 54px;
+  --cube-offset: 30px;
+  --core-scale: 2.3;
+  position: relative;
+  width: 100%;
+  max-width: 900px;
+  aspect-ratio: 820 / 520;
+  margin-inline: auto;
+  isolation: isolate;
+  container-type: inline-size;
+  scroll-margin-top: 96px;
+}
+
+.hero-scene__atmosphere {
+  position: absolute;
+  inset: -6% -4%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 54% 46% at 50% 44%, rgba(76, 215, 246, 0.17), transparent 68%),
+    radial-gradient(ellipse 40% 38% at 63% 62%, rgba(139, 133, 245, 0.15), transparent 70%),
+    radial-gradient(ellipse 70% 30% at 50% 88%, rgba(38, 90, 190, 0.14), transparent 72%);
+}
+
+.hero-scene__grid {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 6%;
+  height: 34%;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(96, 140, 230, 0.1) 1px, transparent 1px),
+    linear-gradient(to top, rgba(96, 140, 230, 0.1) 1px, transparent 1px);
+  background-size: 54px 40px;
+  transform: perspective(460px) rotateX(64deg);
+  transform-origin: 50% 100%;
+  -webkit-mask-image: radial-gradient(ellipse 62% 74% at 50% 100%, #000 18%, transparent 76%);
+  mask-image: radial-gradient(ellipse 62% 74% at 50% 100%, #000 18%, transparent 76%);
+  opacity: 0.55;
+}
+
+.hero-orbit-system {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.orbit-dash--a {
+  animation: orbit-run-a 9s linear infinite;
+}
+
+.orbit-dash--b {
+  animation: orbit-run-b 11.5s linear infinite;
+}
+
+.hero-scene__core {
+  position: absolute;
+  left: 50%;
+  top: 49%;
+  width: 62%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+}
+
+.adaptive-glass-cube,
+.glass-core,
+.glass-core-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------------------------------------------------------------- core ---- */
+
+.glass-core {
+  display: block;
+}
+
+.glass-core__ambient {
+  position: absolute;
+  inset: 4% 6%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 44%, rgba(120, 220, 255, 0.16), rgba(139, 133, 245, 0.1) 38%, transparent 68%);
+  pointer-events: none;
+}
+
+.glass-core__heart {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 30%;
+  height: 30%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, #f4feff 0%, #9bf3ff 16%, rgba(76, 215, 246, 0.85) 36%, rgba(139, 133, 245, 0.4) 62%, transparent 74%);
+  opacity: 0.9;
+  animation: core-heart 5.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.glass-core__floor {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  width: 58%;
+  height: 13%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 50%, rgba(76, 215, 246, 0.24), rgba(76, 215, 246, 0.06) 52%, transparent 74%);
+  pointer-events: none;
+}
+
+.glass-core__pedestal {
+  position: absolute;
+  left: 50%;
+  bottom: 14%;
+  width: 60%;
+  height: 11%;
+  transform: translateX(-50%);
+  z-index: 0;
+}
+
+.glass-core__pedestal::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 50% 34%, rgba(76, 215, 246, 0.22), rgba(139, 133, 245, 0.14) 46%, rgba(10, 18, 38, 0) 74%),
+    linear-gradient(180deg, rgba(42, 66, 112, 0.92), rgba(12, 20, 44, 0.55));
+  border: 1px solid rgba(120, 170, 255, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 16px 34px -16px rgba(0, 0, 0, 0.85);
+}
+
+.glass-core__pedestal-rim {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 6%;
+  height: 26%;
+  border-radius: 50%;
+  border-top: 1px solid rgba(160, 226, 255, 0.35);
+  background: linear-gradient(180deg, rgba(76, 215, 246, 0.16), transparent 80%);
+  pointer-events: none;
+}
+
+.glass-core__stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  perspective: 1200px;
+  perspective-origin: 50% 42%;
+  animation: core-enter 0.95s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+.glass-core__cube {
+  position: relative;
+  width: calc(var(--mini-size) + var(--cube-offset) * 2);
+  height: calc(var(--mini-size) + var(--cube-offset) * 2);
+  transform-style: preserve-3d;
+  transform: translateY(-4%) scale(var(--core-scale)) rotateX(-22deg) rotateY(-34deg);
+  animation: core-drift 16s ease-in-out infinite;
+  will-change: transform;
+}
+
+.mini-cube {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--mini-size);
+  height: var(--mini-size);
+  margin-left: calc(var(--mini-size) / -2);
+  margin-top: calc(var(--mini-size) / -2);
+  transform-style: preserve-3d;
+}
+
+.mini-cube--cyan {
+  --tint: 76, 215, 246;
+}
+
+.mini-cube--blue {
+  --tint: 64, 122, 255;
+}
+
+.mini-cube--violet {
+  --tint: 139, 133, 245;
+}
+
+.mini-cube--lavender {
+  --tint: 167, 139, 250;
+}
+
+.mini-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  border: 1px solid rgba(170, 210, 255, 0.36);
+  background:
+    linear-gradient(150deg, rgba(255, 255, 255, 0.25), rgba(184, 204, 255, 0.14) 40%, rgba(var(--tint), 0.24) 100%);
+  box-shadow:
+    inset 0 0 12px rgba(var(--tint), 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.33);
+  backface-visibility: hidden;
+}
+
+.mini-face--front {
+  transform: translateZ(calc(var(--mini-size) / 2));
+}
+
+.mini-face--right {
+  transform: rotateY(90deg) translateZ(calc(var(--mini-size) / 2));
+  background:
+    linear-gradient(160deg, rgba(184, 204, 255, 0.16), rgba(var(--tint), 0.28) 60%, rgba(10, 18, 44, 0.4));
+}
+
+.mini-face--top {
+  transform: rotateX(90deg) translateZ(calc(var(--mini-size) / 2));
+  background:
+    linear-gradient(150deg, rgba(255, 255, 255, 0.32), rgba(var(--tint), 0.3) 72%);
+}
+
+/* ---------------------------------------------------------------- logo ---- */
+
+.vux-logo-overlay {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: 29%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.vux-logo-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 6% 2%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 50%, rgba(120, 220, 255, 0.3), rgba(139, 133, 245, 0.14) 50%, transparent 72%);
+  opacity: 0.9;
+  animation: logo-breathe 6.4s ease-in-out infinite;
+}
+
+.vux-logo-overlay img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: saturate(1.14) brightness(1.14) drop-shadow(0 0 9px rgba(120, 230, 255, 0.6)) drop-shadow(0 0 22px rgba(139, 133, 245, 0.4));
+  user-select: none;
+}
+
+/* -------------------------------------------------------------- panels ---- */
+
+.hero-scene__panels {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.hcap-wrap {
+  position: absolute;
+  pointer-events: auto;
+  animation: hcap-enter 0.72s cubic-bezier(0.22, 0.85, 0.3, 1) both;
+  animation-delay: var(--hcap-enter-delay, 0ms);
+}
+
+.hcap-wrap--tl {
+  left: 1.5%;
+  top: 4%;
+}
+
+.hcap-wrap--tr {
+  right: 0.5%;
+  top: 9%;
+}
+
+.hcap-wrap--bl {
+  left: 0;
+  top: 56%;
+}
+
+.hcap-wrap--br {
+  right: 0;
+  top: 60%;
+}
+
+.hcap {
+  --float-dur: 6.8s;
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-areas: 'icon text';
+  align-items: center;
+  gap: 11px;
+  width: clamp(164px, 28.5cqw, 230px);
+  min-height: 96px;
+  padding: 13px 14px 24px;
+  border-radius: 16px;
+  border: 1px solid var(--vux-panel-border);
+  background:
+    linear-gradient(155deg, rgba(26, 46, 88, 0.86), rgba(9, 17, 43, 0.85) 56%, rgba(17, 21, 56, 0.88));
+  box-shadow:
+    0 18px 36px -22px rgba(0, 0, 0, 0.92),
+    inset 0 0 0 1px rgba(140, 180, 255, 0.06),
+    0 0 24px -8px rgba(76, 215, 246, 0.3);
+  color: var(--vux-ink);
+  overflow: hidden;
+  animation: hcap-float-a var(--float-dur) ease-in-out infinite;
+  will-change: transform;
+}
+
+.hcap::after {
+  content: '';
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(170, 235, 255, 0.6), transparent);
+  pointer-events: none;
+}
+
+.hcap__sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(120, 220, 255, 0.16), transparent 56%),
+    radial-gradient(120% 100% at 100% 100%, rgba(139, 133, 245, 0.14), transparent 62%);
+}
+
+.hcap__icon {
+  grid-area: icon;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: #9fe9ff;
+  background: linear-gradient(150deg, rgba(76, 215, 246, 0.18), rgba(139, 133, 245, 0.16));
+  border: 1px solid rgba(120, 200, 255, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 0 16px -6px rgba(76, 215, 246, 0.55);
+}
+
+.hcap--image .hcap__icon,
+.hcap--research .hcap__icon {
+  color: #c6b3ff;
+  border-color: rgba(167, 139, 250, 0.36);
+  background: linear-gradient(150deg, rgba(139, 133, 245, 0.2), rgba(56, 189, 248, 0.14));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 0 16px -6px rgba(139, 133, 245, 0.55);
+}
+
+.hcap__text {
+  grid-area: text;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.hcap__title {
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  font-size: 14.5px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #f3f8ff;
+}
+
+.hcap__desc {
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--vux-muted);
+}
+
+.hcap__viz {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 9px;
+  height: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0.82;
+  pointer-events: none;
+}
+
+.hcap__dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--vux-cyan);
+  box-shadow: 0 0 6px rgba(76, 215, 246, 0.7);
+  animation: hcap-dot 2.4s ease-in-out infinite;
+}
+
+.hcap__dots i:nth-child(2) {
+  animation-delay: 0.4s;
+}
+
+.hcap__dots i:nth-child(3) {
+  animation-delay: 0.8s;
+}
+
+.hcap__thumb {
+  width: 100%;
+  height: 6px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgba(76, 215, 246, 0.5), rgba(139, 133, 245, 0.6) 52%, rgba(56, 189, 248, 0.4));
+  box-shadow: 0 0 10px -2px rgba(139, 133, 245, 0.6);
+  animation: hcap-thumb 4.6s ease-in-out infinite;
+}
+
+.hcap__code i {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(143, 240, 216, 0.7), rgba(76, 215, 246, 0.45));
+}
+
+.hcap__code i:nth-child(1) {
+  width: 26%;
+}
+
+.hcap__code i:nth-child(2) {
+  width: 42%;
+}
+
+.hcap__code i:nth-child(3) {
+  width: 18%;
+}
+
+.hcap__search {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hcap__search i {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(167, 139, 250, 0.65), rgba(76, 215, 246, 0.35));
+}
+
+.hcap__search i:nth-child(1) {
+  width: 62%;
+}
+
+.hcap__search i:nth-child(2) {
+  width: 38%;
+  opacity: 0.7;
+}
+
+.hcap--image {
+  animation-name: hcap-float-b;
+  --float-dur: 7.6s;
+  animation-delay: -2.1s;
+}
+
+.hcap--code {
+  animation-name: hcap-float-c;
+  --float-dur: 8.2s;
+  animation-delay: -1.4s;
+}
+
+.hcap--research {
+  animation-name: hcap-float-d;
+  --float-dur: 7.2s;
+  animation-delay: -3.3s;
+}
+
+/* ---------------------------------------------------------- animations ---- */
+
+@keyframes vux-copy-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-12px, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes vux-badge-pulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes core-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes core-drift {
+  0%, 100% {
+    transform: translateY(-4%) scale(var(--core-scale)) rotateX(-22deg) rotateY(-34deg);
+  }
+  50% {
+    transform: translateY(-5.4%) scale(var(--core-scale)) rotateX(-24deg) rotateY(-26deg);
+  }
+}
+
+@keyframes core-heart {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 0.96;
+  }
+}
+
+@keyframes logo-breathe {
+  0%, 100% {
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@keyframes hcap-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes hcap-float-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -7px, 0);
+  }
+}
+
+@keyframes hcap-float-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(6px, -5px, 0) rotate(-0.6deg);
+  }
+}
+
+@keyframes hcap-float-c {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-5px, 4px, 0);
+  }
+}
+
+@keyframes hcap-float-d {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(2px, -6px, 0) scale(1.008);
+  }
+}
+
+@keyframes hcap-dot {
+  0%, 100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-1px);
+  }
+}
+
+@keyframes hcap-thumb {
+  0%, 100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes orbit-run-a {
+  from {
+    stroke-dashoffset: 806;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes orbit-run-b {
+  from {
+    stroke-dashoffset: 718;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* --------------------------------------------------------------- modes ---- */
+
+.hero-scene[data-mode='reduced'] .hcap,
+.hero-scene[data-mode='reduced'] .glass-core__cube,
+.hero-scene[data-mode='reduced'] .glass-core__heart,
+.hero-scene[data-mode='reduced'] .vux-logo-overlay::before,
+.hero-scene[data-mode='reduced'] .hcap__dots i,
+.hero-scene[data-mode='reduced'] .hcap__thumb,
+.hero-scene[data-mode='reduced'] .orbit-dash,
+.hero-scene[data-mode='reduced'] .vux-hero__badge-dot {
+  animation: none;
+}
+
+.hero-scene[data-mode='reduced'] .orbit-dash {
+  opacity: 0.35;
+}
+
+.hero-scene[data-mode='static'] .hcap,
+.hero-scene[data-mode='static'] .glass-core__cube,
+.hero-scene[data-mode='static'] .glass-core__heart,
+.hero-scene[data-mode='static'] .glass-core__stage,
+.hero-scene[data-mode='static'] .hcap-wrap,
+.hero-scene[data-mode='static'] .vux-logo-overlay::before,
+.hero-scene[data-mode='static'] .hcap__dots i,
+.hero-scene[data-mode='static'] .hcap__thumb,
+.hero-scene[data-mode='static'] .orbit-dash,
+.hero-scene[data-mode='static'] .vux-hero__badge-dot {
+  animation: none !important;
+}
+
+.hero-scene.is-paused .hcap,
+.hero-scene.is-paused .glass-core__cube,
+.hero-scene.is-paused .glass-core__heart,
+.hero-scene.is-paused .vux-logo-overlay::before,
+.hero-scene.is-paused .hcap__dots i,
+.hero-scene.is-paused .hcap__thumb,
+.hero-scene.is-paused .orbit-dash {
+  animation-play-state: paused;
+}
+
+/* --------------------------------------------------------- responsive ---- */
+
+@media (max-width: 1199px) {
+  .vux-hero__inner {
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    gap: 14px;
+  }
+
+  .hero-scene {
+    --core-scale: 2.1;
+  }
+
+  .hcap {
+    width: clamp(150px, 26cqw, 192px);
+    min-height: 92px;
+    padding: 12px 13px 23px;
+  }
+
+  .hcap__title {
+    font-size: 13.5px;
+  }
+
+  .hcap__desc {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 1099px) {
+  .vux-hero__inner {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    padding-top: 32px;
+  }
+
+  .vux-hero__copy {
+    align-items: center;
+    text-align: center;
+    max-width: 640px;
+  }
+
+  .vux-hero__title {
+    align-items: center;
+  }
+
+  .vux-hero__lede {
+    margin-inline: auto;
+  }
+
+  .vux-hero__actions,
+  .vux-hero__capabilities {
+    justify-content: center;
+  }
+
+  .hero-scene {
+    max-width: 760px;
+  }
+}
+
+@media (max-width: 767px) {
+  .vux-hero__inner {
+    padding-top: 24px;
+    gap: 18px;
+  }
+
+  .vux-hero__title {
+    font-size: clamp(2.1rem, 8.4vw, 2.9rem);
+  }
+
+  .hero-scene {
+    aspect-ratio: auto;
+    max-width: 100%;
+    --core-scale: 2;
+  }
+
+  .hero-scene__core {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: min(84vw, 340px);
+    height: min(84vw, 340px);
+    margin: 0 auto;
+    transform: none;
+  }
+
+  .hero-scene__grid,
+  .glass-core__floor {
+    display: none;
+  }
+
+  .hero-orbit-system {
+    inset: 0 0 auto 0;
+    height: min(84vw, 340px);
+    opacity: 0.5;
+  }
+
+  .hero-scene__panels {
+    position: relative;
+    inset: auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+    padding: 0 2px;
+  }
+
+  .hcap-wrap {
+    position: static;
+    animation-duration: 0.55s;
+  }
+
+  .hcap {
+    width: 100%;
+    min-height: 92px;
+    padding: 12px 12px 22px;
+    gap: 9px;
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+
+  .hcap__icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .hcap__title {
+    font-size: 13px;
+  }
+
+  .hcap__desc {
+    font-size: 10.5px;
+  }
+
+  .hcap__viz {
+    left: 12px;
+    right: 12px;
+    bottom: 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .vux-hero__badge {
+    font-size: 9.5px;
+    padding: 5px 10px;
+    letter-spacing: 0.1em;
+  }
+
+  .vux-hero__actions {
+    width: 100%;
+  }
+
+  .vux-hero__cta,
+  .vux-hero__cta-ghost {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .hero-scene {
+    --core-scale: 1.86;
+  }
+
+  .hero-scene__core {
+    width: min(76vw, 288px);
+    height: min(76vw, 288px);
+  }
+
+  .hero-orbit-system {
+    height: min(76vw, 288px);
+  }
+
+  .hero-scene__panels {
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .hcap {
+    min-height: 88px;
+    padding: 11px 11px 20px;
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 8px;
+    border-radius: 14px;
+  }
+
+  .hcap__icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+
+  .hcap__icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .hcap__title {
+    font-size: 12px;
+  }
+
+  .hcap__desc {
+    font-size: 10px;
+  }
+
+  .vux-hero__chip {
+    font-size: 10.5px;
+    padding: 5px 9px;
+  }
+}
+
+/* ------------------------------------------------------- accessibility ---- */
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-scene .hcap,
+  .hero-scene .glass-core__cube,
+  .hero-scene .glass-core__heart,
+  .hero-scene .glass-core__stage,
+  .hero-scene .hcap-wrap,
+  .hero-scene .vux-logo-overlay::before,
+  .hero-scene .hcap__dots i,
+  .hero-scene .hcap__thumb,
+  .hero-scene .orbit-dash,
+  .vux-hero__badge-dot,
+  .vux-hero__copy {
+    animation: none !important;
+  }
+
+  .vux-hero__cta,
+  .vux-hero__cta-ghost {
+    transition: none !important;
+  }
+}
+
+.vux-hero :focus-visible {
+  outline: 2px solid #8b85f5;
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+/* Shared text links used by the landing header and footer. Defined here so
+   they do not depend on optional Tailwind token classes. */
+.vux-text-link {
+  color: #b8c8c8;
+  font-size: 13px;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.vux-text-link:hover {
+  color: #4cd7f6;
+}
+
+.vux-text-link--button {
+  font: inherit;
+  line-height: inherit;
+}
