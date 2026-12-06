@@ -1,10 +1,10 @@
 const OFFSET = 30
 
 /**
- * Eight glass sub-cubes arranged in a 2x2x2 cluster.
- * Only the three camera-facing faces of each sub-cube are rendered, which keeps
- * the element count at 24 and avoids the muddy overdraw of 48 translucent
- * faces. The cluster reads as one glass intelligence core, not eight cubes.
+ * Eight glass sub-cubes arranged in a 2x2x2 cluster, wrapped in a slightly
+ * larger glass shell so the cluster reads as one crystal intelligence core.
+ * Only the three camera-facing faces of each cube are rendered, which keeps
+ * the element count low and avoids the muddy overdraw of translucent faces.
  */
 const SUB_CUBES = [
   { key: 'bbl', x: -1, y: 1, z: -1, tint: 'blue' },
@@ -21,15 +21,28 @@ export function GlassCube({ mode = 'high', className = '' }) {
   return (
     <div className={`glass-core ${className}`.trim()} data-core-mode={mode} aria-hidden="true">
       <span className="glass-core__ambient" />
-      <span className="glass-core__heart" />
       <span className="glass-core__floor" />
 
       <span className="glass-core__pedestal">
-        <i className="glass-core__pedestal-rim" />
+        <i className="pedestal__glow" />
+        <i className="pedestal__disc pedestal__disc--low" />
+        <i className="pedestal__disc pedestal__disc--mid" />
+        <i className="pedestal__disc pedestal__disc--top" />
+        <i className="pedestal__ring" />
+        <i className="pedestal__bar pedestal__bar--left" />
+        <i className="pedestal__bar pedestal__bar--right" />
       </span>
 
       <span className="glass-core__stage">
         <span className="glass-core__cube">
+          <span className="glass-core__heart" />
+
+          <span className="glass-core__shell">
+            <i className="shell-face shell-face--front" />
+            <i className="shell-face shell-face--right" />
+            <i className="shell-face shell-face--top" />
+          </span>
+
           {SUB_CUBES.map((cube) => (
             <span
               key={cube.key}
