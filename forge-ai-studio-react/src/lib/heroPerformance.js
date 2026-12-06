@@ -77,7 +77,12 @@ export function useHeroPerformanceMode(sceneRef) {
     let stopped = false
     let startedAt = 0
     let frames = 0
-    let visibleHandler = null
+    let waiter = null
+
+    // Browsers throttle or stop animation frames for hidden and unfocused
+    // windows. Sampling then would flag a perfectly capable device as slow, so
+    // wait until the page is visible and focused before measuring.
+    const canMeasure = () => !document.hidden && document.hasFocus()
 
     const begin = () => {
       if (stopped) return
@@ -86,19 +91,23 @@ export function useHeroPerformanceMode(sceneRef) {
       raf = requestAnimationFrame(sample)
     }
 
+    const waitForFocus = () => {
+      if (waiter || stopped) return
+      waiter = () => {
+        if (!canMeasure()) return
+        document.removeEventListener('visibilitychange', waiter)
+        window.removeEventListener('focus', waiter)
+        waiter = null
+        begin()
+      }
+      document.addEventListener('visibilitychange', waiter)
+      window.addEventListener('focus', waiter)
+    }
+
     const sample = (time) => {
       if (stopped) return
-      if (document.hidden) {
-        // Resume measuring when the person comes back instead of counting
-        // throttled background frames.
-        if (!visibleHandler) {
-          visibleHandler = () => {
-            document.removeEventListener('visibilitychange', visibleHandler)
-            visibleHandler = null
-            if (!document.hidden) begin()
-          }
-          document.addEventListener('visibilitychange', visibleHandler)
-        }
+      if (!canMeasure()) {
+        waitForFocus()
         return
       }
       if (!startedAt) startedAt = time
@@ -113,13 +122,19 @@ export function useHeroPerformanceMode(sceneRef) {
       else if (fps < 44) setMode(HERO_MODE.reduced)
     }
 
-    warmup = window.setTimeout(begin, 800)
+    warmup = window.setTimeout(() => {
+      if (canMeasure()) begin()
+      else waitForFocus()
+    }, 800)
 
     return () => {
       stopped = true
       window.clearTimeout(warmup)
       cancelAnimationFrame(raf)
-      if (visibleHandler) document.removeEventListener('visibilitychange', visibleHandler)
+      if (waiter) {
+        document.removeEventListener('visibilitychange', waiter)
+        window.removeEventListener('focus', waiter)
+      }
     }
   }, [mode, sceneRef])
 
