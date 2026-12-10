@@ -32,8 +32,14 @@ export function Settings({ setCurrentPage: _setCurrentPage, username }) {
     localStorage.removeItem('vux_onboarded')
     localStorage.removeItem('vux_username')
     localStorage.removeItem('vux_vibe')
+    localStorage.removeItem('vux_auth_mode')
+    localStorage.removeItem('vux_local_session')
+    localStorage.removeItem('vux_local_since')
+    localStorage.removeItem('vux_supabase_token')
+    localStorage.removeItem('vux_supabase_refresh')
+    localStorage.removeItem('vux_supabase_expires_at')
     setIsLoggedIn(false)
-    window.location.href = '/login'
+    window.location.href = '/auth'
   }
 
   const categories = [

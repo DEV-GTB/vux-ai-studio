@@ -92,7 +92,7 @@ const PAGE_PATHS = {
   vision: '/live-app-vision',
   settings: '/settings',
   help: '/help',
-  username: '/login',
+  username: '/auth',
   terms: '/terms',
   auth: '/auth',
   'auth-callback': '/auth/callback',
@@ -111,7 +111,7 @@ const PATH_PAGES = {
   '/vision': 'vision',
   '/settings': 'settings',
   '/help': 'help',
-  '/login': 'username',
+  '/login': 'auth',
   '/terms': 'terms',
   '/auth': 'auth',
   '/auth/callback': 'auth-callback',
@@ -142,6 +142,13 @@ function App() {
   })
   const [theme, setTheme] = useState(() => localStorage.getItem('vux_theme') || 'dark')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem('vux_sidebar_collapsed') === 'true'
+  )
+
+  useEffect(() => {
+    localStorage.setItem('vux_sidebar_collapsed', String(sidebarCollapsed))
+  }, [sidebarCollapsed])
 
   const setCurrentPage = (page) => {
     setCurrentPageState(page)
@@ -179,6 +186,9 @@ function App() {
     _setUsername(value)
     localStorage.setItem('vux_username', value)
     localStorage.setItem('vux_vibe', vibe)
+    localStorage.setItem('vux_auth_mode', 'local')
+    localStorage.setItem('vux_local_session', '1')
+    localStorage.setItem('vux_local_since', new Date().toISOString())
     setIsAuthenticated(true)
     setCurrentPage('home')
     localStorage.setItem('vux_onboarded', 'true')
@@ -188,7 +198,13 @@ function App() {
     if (!isAuthenticated) {
       if (currentPage === 'username') return <Username onContinue={handleUsernameContinue} />
       if (currentPage === 'terms') return <Terms onBack={() => setCurrentPage('landing')} />
-      if (currentPage === 'auth') return <AuthPage />
+      if (currentPage === 'auth') {
+        return (
+          <AuthPage
+            onSuccess={(value) => handleUsernameContinue(value, localStorage.getItem('vux_vibe') || 'Fast launch')}
+          />
+        )
+      }
       if (currentPage === 'auth-callback') {
         return (
           <AuthCallback

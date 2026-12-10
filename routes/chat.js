@@ -4,6 +4,7 @@ import { IDENTITY_PROMPT, scrubIdentity, GENERIC_ERROR, getIdentityResponse } fr
 import { withTimeout } from '../lib/providers.js';
 import { generate, CAPABILITY } from '../lib/aiProviders.js';
 import { callGroq, getGroqChatModel } from '../lib/llama-whisper.js';
+import { getCloudflareAccounts } from '../lib/cloudflare.js';
 import { INDIA_KNOWLEDGE_PROMPT } from '../lib/knowledge.js';
 import { searchKnowledge } from '../lib/knowledgeStore.js';
 import { buildMemoryContext } from '../lib/memory.js';
@@ -19,6 +20,10 @@ const router = Router();
 // arrives late is worth nothing to the person waiting for it.
 const CHAT_TIMEOUT_MS = Number(process.env.CHAT_TIMEOUT_MS) || 15000;
 const CODING_TIMEOUT_MS = Number(process.env.CODING_TIMEOUT_MS) || 45000;
+// Gemini sometimes queues a request for minutes. The conversation path gives
+// it a short deadline so Cloudflare can answer while the person is still
+// waiting, instead of showing a spinner until the request times out.
+const GEMINI_TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 9000;
 const DEFAULT_CLOUDFLARE_CODE_MODELS = [
   '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
 ];
@@ -230,34 +235,53 @@ async function callHuggingFace(messages, model) {
 }
 
 async function callCloudflare(messages, model = process.env.CLOUDFLARE_CHAT_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast') {
-  const response = await fetch(
-    `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/run/${model}`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        messages: messages.map((message) => ({
-          role: message.role,
-          content: getTextContent(message.content),
-        })),
-        max_tokens: 2048,
-      }),
-    }
-  );
-  const body = await response.text();
-  let data = {};
-  try { data = body ? JSON.parse(body) : {}; } catch { data = {}; }
-  if (!response.ok) {
-    throw new Error(data?.errors?.[0]?.message || 'The AI service could not complete this request. Please try again.');
+  const accounts = getCloudflareAccounts();
+  if (!accounts.length) {
+    const error = new Error('No AI account is configured for generation right now.');
+    error.status = 503;
+    throw error;
   }
-  const text = (typeof data?.result?.response === 'string' && data.result.response.trim())
-    || (typeof data?.result?.choices?.[0]?.message?.content === 'string' && data.result.choices[0].message.content.trim())
-    || '';
-  if (!text) throw new Error('The chat service returned an empty response.');
-  return text;
+
+  // Try each configured account. A 429 or a depleted neuron budget on one
+  // account must not stop the answer when a second account can serve it.
+  let lastError = null;
+  for (const account of accounts) {
+    try {
+      const response = await fetch(
+        `https://api.cloudflare.com/client/v4/accounts/${account.accountId}/ai/run/${model}`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${account.apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            messages: messages.map((message) => ({
+              role: message.role,
+              content: getTextContent(message.content),
+            })),
+            max_tokens: 2048,
+          }),
+        }
+      );
+      const body = await response.text();
+      let data = {};
+      try { data = body ? JSON.parse(body) : {}; } catch { data = {}; }
+      if (!response.ok) {
+        const error = new Error(data?.errors?.[0]?.message || 'The AI service could not complete this request. Please try again.');
+        error.status = response.status;
+        throw error;
+      }
+      const text = (typeof data?.result?.response === 'string' && data.result.response.trim())
+        || (typeof data?.result?.choices?.[0]?.message?.content === 'string' && data.result.choices[0].message.content.trim())
+        || '';
+      if (!text) throw new Error('The chat service returned an empty response.');
+      return text;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError || new Error('The chat service is unavailable right now.');
 }
 
 function getCloudflareCodeModels() {
@@ -300,8 +324,8 @@ async function callMistral(messages) {
   return text;
 }
 
-async function callGemini(messages, model = process.env.GEMINI_MODEL || 'gemini-3.8-flash') {
-  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.6-flash';
+async function callGemini(messages, model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite') {
+  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-flash-lite-latest';
   const models = [...new Set([model, fallbackModel])];
   let data = {};
   let response;
@@ -353,7 +377,7 @@ router.post('/', validateBody(chatBodySchema), async (req, res) => {
   const preferredCodingModel = typeof req.body?.model === 'string' ? req.body.model.trim() : '';
   const userCodingCloudflare = preferredCodingModel.startsWith('@cf');
   const userCodingGemini = preferredCodingModel.startsWith('gemini');
-  const codingGeminiModel = userCodingGemini ? preferredCodingModel : (process.env.GEMINI_MODEL || 'gemini-3.8-flash');
+  const codingGeminiModel = userCodingGemini ? preferredCodingModel : (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite');
   const codingCloudflareModel = userCodingCloudflare ? preferredCodingModel : '';
   if (!messages || !Array.isArray(messages) || messages.length === 0) {
     return res.status(400).json({ error: 'messages array is required' });
@@ -439,11 +463,7 @@ router.post('/', validateBody(chatBodySchema), async (req, res) => {
   const hasImageAttachment = normalizedMessages.some((message) => Array.isArray(message.content)
     && message.content.some((part) => part?.type === 'image_url'));
   const hasGroq = Boolean(process.env.GROQ_API_KEY && process.env.GROQ_API_KEY !== 'your_groq_api_key_here');
-  const hasCloudflare = Boolean(
-    process.env.CLOUDFLARE_API_TOKEN
-    && process.env.CLOUDFLARE_API_TOKEN !== 'your_cloudflare_api_token_here'
-    && process.env.CLOUDFLARE_ACCOUNT_ID
-  );
+  const hasCloudflare = getCloudflareAccounts().length > 0;
   const hasHuggingFace = Boolean(process.env.HF_TOKEN && process.env.HF_TOKEN !== 'your_huggingface_api_key_here');
   const hasGemini = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here');
   const hasMistral = Boolean(process.env.MISTRAL_API_KEY && process.env.MISTRAL_API_KEY !== 'your_mistral_api_key_here');
@@ -510,100 +530,72 @@ router.post('/', validateBody(chatBodySchema), async (req, res) => {
   }
 
   let lastError = null;
-  if (isCoding && !hasImageAttachment && hasCloudflare && userCodingCloudflare) {
+  const attemptBudget = isCoding ? CODING_TIMEOUT_MS : CHAT_TIMEOUT_MS;
+  const attempt = async (label, run, timeoutMs = attemptBudget) => {
     try {
-      const text = await callCloudflare(normalizedMessages, userCodingCloudflare);
-      return sendChatText(res, scrubIdentity(text), `Cloudflare ${userCodingCloudflare}`, userCodingCloudflare);
+      return await withTimeout(run(), timeoutMs, label);
     } catch (error) {
       lastError = error;
-      console.warn(`[chat] Cloudflare Workers AI model ${userCodingCloudflare} failed; trying the next configured service.`);
+      console.warn(`[chat] ${label} did not answer (HTTP ${error?.status || 'timeout'}); trying the next configured service.`);
+      return null;
     }
+  };
+
+  // --- Explicit model overrides from the client (coding workspace) ---------
+  if (isCoding && !hasImageAttachment && hasCloudflare && userCodingCloudflare) {
+    const text = await attempt(`Cloudflare ${userCodingCloudflare}`, () => callCloudflare(normalizedMessages, userCodingCloudflare));
+    if (text) return sendChatText(res, scrubIdentity(text), `Cloudflare ${userCodingCloudflare}`, userCodingCloudflare);
   }
 
   if (isCoding && hasGemini && userCodingGemini) {
-    try {
-      const text = await callGemini(normalizedMessages, userCodingGemini);
-      return sendChatText(res, scrubIdentity(text), 'Gemini', userCodingGemini, '', newsImages);
-    } catch (error) {
-      lastError = error;
-      console.warn('[chat] Gemini route failed; trying the next configured service:', error?.status || error?.message);
+    const text = await attempt(`Gemini ${userCodingGemini}`, () => callGemini(normalizedMessages, userCodingGemini), GEMINI_TIMEOUT_MS);
+    if (text) return sendChatText(res, scrubIdentity(text), 'Gemini', userCodingGemini, '', newsImages);
+  }
+
+  // --- Coding default: Cloudflare code models ------------------------------
+  if (!hasImageAttachment && isCoding && hasCloudflare && !userCodingCloudflare && !userCodingGemini) {
+    for (const model of getCloudflareCodeModels()) {
+      const text = await attempt(`Cloudflare ${model}`, () => callCloudflare(normalizedMessages, model));
+      if (text) return sendChatText(res, scrubIdentity(text), `Cloudflare ${model}`, model);
     }
   }
 
-  if (!hasImageAttachment && isCoding && hasCloudflare && !userCodingCloudflare && !userCodingGemini) {
-    const cloudflareModels = getCloudflareCodeModels();
-    for (const model of cloudflareModels) {
-      try {
-        const text = await callCloudflare(normalizedMessages, model);
-        return sendChatText(res, scrubIdentity(text), `Cloudflare ${model}`, model);
-      } catch (error) {
-        lastError = error;
-        console.warn(`[chat] Cloudflare Workers AI model ${model} failed; trying the next model.`);
-      }
-    }
+  // --- Conversation primary: Gemini ---------------------------------------
+  // The preview opens on Gemini for chat, so answers arrive from the dedicated
+  // conversation allowance instead of spending the Cloudflare image budget.
+  if (!isCoding && hasGemini) {
+    const text = await attempt('Gemini', () => callGemini(normalizedMessages, codingGeminiModel), GEMINI_TIMEOUT_MS);
+    if (text) return sendChatText(res, scrubIdentity(text), 'Gemini', codingGeminiModel, '', newsImages);
+  }
+
+  // --- Conversation fallback: Cloudflare ----------------------------------
+  if (!isCoding && !hasImageAttachment && hasCloudflare) {
+    const cfModel = process.env.CLOUDFLARE_CHAT_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+    const text = await attempt('Cloudflare', () => callCloudflare(normalizedMessages, cfModel));
+    if (text) return sendChatText(res, scrubIdentity(text), 'Cloudflare', cfModel, '', newsImages);
   }
 
   if (!hasImageAttachment && hasGroq) {
-    try {
-      const text = await callGroq(normalizedMessages);
-      return sendChatText(res, scrubIdentity(text), 'Groq', getGroqChatModel(), '', newsImages);
-    } catch (error) {
-      lastError = error;
-      console.warn('[chat] Groq route failed; trying the next configured service:', error?.status || error?.message);
-    }
+    const text = await attempt('Groq', () => callGroq(normalizedMessages));
+    if (text) return sendChatText(res, scrubIdentity(text), 'Groq', getGroqChatModel(), '', newsImages);
   }
-
-  if (!isCoding && hasGemini) {
-    try {
-      const text = await callGemini(normalizedMessages, codingGeminiModel);
-      return sendChatText(res, scrubIdentity(text), 'Gemini', codingGeminiModel, '', newsImages);
-    } catch (error) {
-      lastError = error;
-      console.warn('[chat] Gemini route failed; trying the next configured service:', error?.status || 'provider-error');
-    }
-  }
-
 
   if (hasMistral) {
-    try {
-      const text = await callMistral(normalizedMessages);
-      return sendChatText(res, scrubIdentity(text), 'Mistral', process.env.MISTRAL_MODEL || 'mistral-small-latest', '', newsImages);
-    } catch (error) {
-      lastError = error;
-      console.warn('[chat] Mistral route failed:', error?.status || error?.message);
-    }
+    const text = await attempt('Mistral', () => callMistral(normalizedMessages));
+    if (text) return sendChatText(res, scrubIdentity(text), 'Mistral', process.env.MISTRAL_MODEL || 'mistral-small-latest', '', newsImages);
   }
 
   if (hasHuggingFace) {
     for (const model of huggingFaceModels) {
-      try {
-        const text = await callHuggingFace([systemMessage, ...userMessages], model);
-        return sendChatText(res, scrubIdentity(text), 'Hugging Face', model, '', newsImages);
-      } catch (error) {
-        lastError = error;
-        console.warn('[chat] Hugging Face route failed; trying the next configured service.');
-      }
+      const text = await attempt('Hugging Face', () => callHuggingFace([systemMessage, ...userMessages], model));
+      if (text) return sendChatText(res, scrubIdentity(text), 'Hugging Face', model, '', newsImages);
     }
   }
 
-  if (!hasImageAttachment && !isCoding && hasCloudflare) {
-    try {
-      const text = await callCloudflare(normalizedMessages);
-      return sendChatText(res, scrubIdentity(text), 'Cloudflare', process.env.CLOUDFLARE_CHAT_MODEL || '@cf/moonshotai/kimi-k2.7-code', '', newsImages);
-    } catch (error) {
-      lastError = error;
-      console.warn('[chat] Cloudflare Workers AI fallback failed.');
-    }
-  }
-
+  // Coding requests get Gemini last so the fast code models answer first.
   if (isCoding && hasGemini && !userCodingGemini) {
-    try {
-      const text = await callGemini(normalizedMessages, codingGeminiModel);
-      return sendChatText(res, scrubIdentity(text), 'Gemini', codingGeminiModel, '', newsImages);
-    } catch (error) {
-      lastError = error;
-      console.error('[chat] configured fallback failed:', error?.status || error?.message || 'unknown error');
-    }
+    const text = await attempt('Gemini', () => callGemini(normalizedMessages, codingGeminiModel), GEMINI_TIMEOUT_MS);
+    if (text) return sendChatText(res, scrubIdentity(text), 'Gemini', codingGeminiModel, '', newsImages);
   }
 
   console.error('[chat] no configured service completed the request:', lastError?.status || lastError?.message || 'no credentials configured');

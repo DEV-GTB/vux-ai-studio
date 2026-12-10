@@ -1,85 +1,61 @@
-import React, { useState } from "react"
+import React, { useMemo, useState } from "react"
 
-const SUPABASE_URL =
-  import.meta.env.VITE_SUPABASE_URL || "https://yzesegutwydukjcraeud.supabase.co"
-const SUPABASE_ANON_KEY =
-  import.meta.env.VITE_SUPABASE_ANON_KEY || "sb_publishable_U9kpf0EiL-eFxY3zZeYmnA_c7fhVdwV"
+// Temporary preview sign-in.
+//
+// For the one-week demo the studio opens with a username only: no email, no
+// password, no third-party redirect. The session is stored on this device so a
+// reload keeps you signed in. When the preview ends this component is replaced
+// by the Supabase flow again; nothing else in the app depends on the provider.
+const USERNAME_KEY = "vux_username"
+const SESSION_KEY = "vux_onboarded"
 
-// Always redirect back to the domain the user is actually on.
-// Works on localhost, preview deployments, and the production URL without edits.
-const getRedirectUrl = (path) => `${window.location.origin}${path}`
+function cleanUsername(value) {
+  return String(value || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 24)
+}
 
-export default function AuthPage() {
-  const [mode, setMode] = useState("signin")
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState("")
-  const [notice, setNotice] = useState("")
-
-  const saveSession = (data) => {
-    if (!data?.access_token) return false
-    localStorage.setItem("vux_supabase_token", data.access_token)
-    if (data.refresh_token) {
-      localStorage.setItem("vux_supabase_refresh", data.refresh_token)
+export default function AuthPage({ onSuccess }) {
+  const existing = useMemo(() => {
+    try {
+      return cleanUsername(localStorage.getItem(USERNAME_KEY) || "")
+    } catch {
+      return ""
     }
-    const expiresIn = Number(data.expires_in) || 3600
-    localStorage.setItem(
-      "vux_supabase_expires_at",
-      String(Date.now() + expiresIn * 1000)
-    )
-    if (data.user?.email) localStorage.setItem("vux_email", data.user.email)
-    localStorage.setItem("vux_onboarded", "true")
-    return true
-  }
+  }, [])
+  const [username, setUsername] = useState(existing)
+  const [error, setError] = useState("")
+  const [loading, setLoading] = useState(false)
 
-  const handleEmailAuth = async (e) => {
-    e.preventDefault()
+  const handleSubmit = (event) => {
+    event.preventDefault()
+    const value = cleanUsername(username)
+    if (value.length < 2) {
+      setError("Please use at least 2 characters for your username.")
+      return
+    }
+
     setLoading(true)
     setError("")
-    setNotice("")
     try {
-      const endpoint =
-        mode === "signin"
-          ? `${SUPABASE_URL}/auth/v1/token?grant_type=password`
-          : `${SUPABASE_URL}/auth/v1/signup?redirect_to=${encodeURIComponent(
-              getRedirectUrl("/auth")
-            )}`
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: SUPABASE_ANON_KEY,
-        },
-        body: JSON.stringify({ email, password }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        throw new Error(
-          data.error_description ||
-            data.msg ||
-            data.error ||
-            data.message ||
-            "Authentication failed"
-        )
-      }
-      if (saveSession(data)) {
-        window.location.href = "/"
-      } else {
-        setNotice("Check your email to confirm your account, then sign in.")
-      }
-    } catch (err) {
-      setError(err.message || "Something went wrong. Please try again.")
-    } finally {
+      localStorage.setItem(USERNAME_KEY, value)
+      localStorage.setItem("vux_vibe", localStorage.getItem("vux_vibe") || "Fast launch")
+      localStorage.setItem("vux_auth_mode", "local")
+      localStorage.setItem("vux_local_session", "1")
+      localStorage.setItem("vux_local_since", new Date().toISOString())
+      localStorage.setItem(SESSION_KEY, "true")
+    } catch {
+      setError("Your browser blocked local storage. Allow site data and try again.")
       setLoading(false)
+      return
     }
-  }
 
-  const handleOAuth = (provider) => {
-    const redirectTo = encodeURIComponent(getRedirectUrl("/auth/callback"))
-    window.location.href =
-      `${SUPABASE_URL}/auth/v1/authorize?provider=${provider}` +
-      `&redirect_to=${redirectTo}`
+    if (typeof onSuccess === "function") {
+      onSuccess(value)
+    } else {
+      window.location.assign("/home")
+    }
   }
 
   return (
@@ -103,107 +79,54 @@ export default function AuthPage() {
             />
           </div>
           <h1>VUX AI Studio</h1>
-          <p>Sign in to continue</p>
-        </div>
-
-        <div className="auth-tabs">
-          <button
-            className={mode === "signin" ? "auth-tab active" : "auth-tab"}
-            onClick={() => {
-              setMode("signin")
-              setError("")
-              setNotice("")
-            }}
-          >
-            Sign In
-          </button>
-          <button
-            className={mode === "signup" ? "auth-tab active" : "auth-tab"}
-            onClick={() => {
-              setMode("signup")
-              setError("")
-              setNotice("")
-            }}
-          >
-            Sign Up
-          </button>
+          <p>Your workspace for chat, code, images, and 3D.</p>
         </div>
 
         <div className="auth-form">
-          <form onSubmit={handleEmailAuth}>
-            <input
-              type="email"
-              placeholder="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoComplete="email"
-              style={{
-                width: "100%",
-                padding: "12px",
-                marginBottom: "12px",
-                borderRadius: "8px",
-                border: "1px solid #ddd",
-                boxSizing: "border-box",
-              }}
-            />
-            <input
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={6}
-              autoComplete={
-                mode === "signin" ? "current-password" : "new-password"
-              }
-              style={{
-                width: "100%",
-                padding: "12px",
-                marginBottom: "12px",
-                borderRadius: "8px",
-                border: "1px solid #ddd",
-                boxSizing: "border-box",
-              }}
-            />
-            {error && (
-              <p style={{ color: "#FB7185", fontSize: "14px", marginBottom: "12px" }}>
-                {error}
-              </p>
-            )}
-            {notice && (
-              <p style={{ color: "#2DD4BF", fontSize: "14px", marginBottom: "12px" }}>
-                {notice}
-              </p>
-            )}
-            <button
-              type="submit"
-              disabled={loading}
-              style={{
-                width: "100%",
-                padding: "12px",
-                background: "#4CD7F6",
-                color: "#04121B",
-                border: "none",
-                borderRadius: "8px",
-                cursor: loading ? "wait" : "pointer",
-                fontWeight: "bold",
-              }}
-            >
-              {loading ? "Please wait..." : mode === "signin" ? "Sign In" : "Sign Up"}
+          <div className="auth-preview-badge">Preview access · username only</div>
+          <h2>{existing ? `Welcome back, ${existing}` : "Pick a username"}</h2>
+          <p className="auth-hint">
+            No email or password needed during the preview. Your name appears in
+            the workspace and stays on this device.
+          </p>
+
+          <form onSubmit={handleSubmit}>
+            <label className="auth-label" htmlFor="preview-username">
+              Username
+            </label>
+            <div className="auth-input-row">
+              <span className="auth-avatar" aria-hidden="true">
+                {(cleanUsername(username)[0] || "V").toUpperCase()}
+              </span>
+              <input
+                id="preview-username"
+                type="text"
+                value={username}
+                onChange={(event) => {
+                  setUsername(event.target.value)
+                  if (error) setError("")
+                }}
+                placeholder="e.g. Thariq"
+                autoComplete="nickname"
+                autoCapitalize="words"
+                spellCheck="false"
+                maxLength={24}
+                required
+                autoFocus
+              />
+            </div>
+
+            {error && <p className="auth-error">{error}</p>}
+
+            <button type="submit" className="auth-submit" disabled={loading}>
+              {loading ? "Opening your studio…" : existing ? "Continue to studio" : "Enter studio"}
             </button>
           </form>
-        </div>
 
-        <div className="auth-social">
-          <div className="social-provider google" onClick={() => handleOAuth("google")}>
-            <span>G</span>
-            <span>Google</span>
-          </div>
-          <div className="social-provider github" onClick={() => handleOAuth("github")}>
-            <span>GH</span>
-            <span>GitHub</span>
-          </div>
+          <p className="auth-note">
+            Email, Google, and GitHub sign-in return at the end of the preview.
+            Until then every workspace is open to you.
+          </p>
         </div>
       </div>
     </div>

@@ -54,6 +54,10 @@ beforeEach(() => {
   process.env.GROQ_CHAT_MODEL = 'qwen/qwen3.8-27b';
   process.env.CLOUDFLARE_API_TOKEN = '';
   process.env.CLOUDFLARE_ACCOUNT_ID = '';
+  delete process.env.CLOUDFLARE_ACCOUNT_ID_1;
+  delete process.env.CLOUDFLARE_API_KEY_1;
+  delete process.env.CLOUDFLARE_ACCOUNT_ID_2;
+  delete process.env.CLOUDFLARE_API_KEY_2;
   process.env.CLOUDFLARE_CHAT_MODEL = '@cf/moonshotai/kimi-k2.7-code';
   process.env.CLOUDFLARE_CODE_MODELS = '@cf/qwen/qwen3.8-27b,@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/qwen/qwq-32b';
   process.env.CLOUDFLARE_IMAGE_MODEL = '@cf/black-forest-labs/flux-1-schnell';
@@ -231,7 +235,7 @@ test('Gemini retries with its fallback model after a transient error', async () 
   assert.equal((await response.json()).text, 'Fallback answer.');
   const geminiUrls = requestedUrls.filter((url) => url.includes('generativelanguage'));
   assert.match(geminiUrls[0], /models\/gemini-3.8-flash:/);
-  assert.match(geminiUrls[1], /models\/gemini-3.6-flash:/);
+  assert.match(geminiUrls[1], /models\/gemini-flash-lite-latest:/);
 });
 
 test('Gemini falls back after the Hugging Face route fails for coding requests', async () => {

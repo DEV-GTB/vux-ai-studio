@@ -138,3 +138,138 @@
     font-size: 12px;
   }
 }
+
+/* Preview username sign-in */
+.auth-preview-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 6px 12px;
+  border: 1px solid rgba(76, 215, 246, 0.35);
+  border-radius: 999px;
+  background: rgba(76, 215, 246, 0.1);
+  color: #4cd7f6;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.auth-form h2 {
+  margin: 0 0 8px;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.auth-hint {
+  margin: 0 0 22px;
+  color: #b8c8c8;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.auth-label {
+  display: block;
+  margin-bottom: 8px;
+  color: #b8c8c8;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.auth-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 8px;
+  border: 1px solid #26334a;
+  border-radius: 12px;
+  background: #0b1326;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.auth-input-row:focus-within {
+  border-color: #4cd7f6;
+  box-shadow: 0 0 0 3px rgba(76, 215, 246, 0.18);
+}
+
+.auth-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #677ae5, #6f65c6);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.auth-input-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 2px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #ffffff;
+  font-size: 16px;
+}
+
+.auth-input-row input::placeholder {
+  color: #6b7c8f;
+}
+
+.auth-error {
+  margin: 12px 0 0;
+  color: #fb7185;
+  font-size: 14px;
+}
+
+.auth-submit {
+  width: 100%;
+  margin-top: 18px;
+  padding: 13px;
+  border: none;
+  border-radius: 12px;
+  background: #4cd7f6;
+  color: #04121b;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s, opacity 0.2s;
+}
+
+.auth-submit:hover:not(:disabled) {
+  background: #38bdf8;
+  transform: translateY(-1px);
+}
+
+.auth-submit:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.auth-note {
+  margin: 18px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid #26334a;
+  color: #8395a8;
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .auth-form h2 {
+    font-size: 19px;
+  }
+}
