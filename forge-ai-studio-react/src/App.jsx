@@ -1,9 +1,10 @@
 import { useState, useEffect, lazy, Suspense } from 'react'
 import { Landing, Home, HomeController, Chat, Settings, Help, Username, Terms } from './pages'
-import { Logo } from './components/Logo'
+import { AppShell } from './components/AppShell'
 import AuthPage from './components/AuthPage'
 import './index.css'
-import "./components/auth.css"
+import './styles/app-ui.css'
+import './components/auth.css'
 
 // Heavy workspaces (code editor + WebGL) are loaded on demand so the initial
 // page stays light and fast.
@@ -12,41 +13,57 @@ const Image = lazy(() => import('./pages/Image.jsx').then((module) => ({ default
 const Object3D = lazy(() => import('./pages/Object3D.jsx').then((module) => ({ default: module.Object3D })))
 const Vision = lazy(() => import('./features/live-app-vision/VisionWorkspace.jsx').then((module) => ({ default: module.VisionWorkspace })))
 
+const AUTH_KEYS = [
+  'vux_onboarded',
+  'vux_username',
+  'vux_vibe',
+  'vux_auth_mode',
+  'vux_local_session',
+  'vux_local_since',
+  'vux_supabase_token',
+  'vux_supabase_refresh',
+  'vux_supabase_expires_at',
+]
+
 function PageLoader() {
   const tips = [
-    "💡 Tip: Use Ctrl+K to quickly search across all workspaces",
-    "🎨 Pro tip: Try different aspect ratios for unique image compositions",
-    "⚡ VUX AI can generate code, images, 3D objects, and more!",
-    "🚀 Tip: Save your favorite prompts for quick reuse",
-    "💬 Chat with VUX AI to brainstorm your next big idea",
-    "🔍 Use the search bar to find anything in your projects",
-    "✨ Did you know? VUX AI supports multiple AI providers",
-    "🎯 Pro tip: Organize your projects with folders and tags",
+    'Tip: press Ctrl + K to jump anywhere in the workspace.',
+    'Try a different aspect ratio for a new composition.',
+    'VUX AI can write code, create images, and build 3D objects.',
+    'Your chats stay in this browser during the preview.',
+    'Ask VUX AI to explain code before changing it.',
+    'Open Studio to build with a live file workspace.',
   ]
   const [tipIndex, setTipIndex] = useState(0)
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setTipIndex((prev) => (prev + 1) % tips.length)
-    }, 3000)
+    const interval = setInterval(() => setTipIndex((prev) => (prev + 1) % tips.length), 3200)
     return () => clearInterval(interval)
   }, [tips.length])
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-forge-bg text-forge-text">
-      <div className="flex flex-col items-center gap-6 max-w-md text-center px-6">
-        <div className="logo-animated" style={{ width: "64px", height: "64px" }}>
-          <img src="/vux-logo.png" alt="VUX AI" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center center", borderRadius: "12px" }} />
+    <div style={{ display: 'grid', placeItems: 'center', height: '100%', minHeight: '60vh', padding: 24 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18, maxWidth: 380, textAlign: 'center' }}>
+        <div className="sb-brand-mark" style={{ width: 58, height: 58 }}>
+          <img src="/vux-logo.png" alt="VUX AI" />
         </div>
-        <div className="flex flex-col items-center gap-2">
-          <span className="text-sm text-forge-textMuted">Loading workspace…</span>
-          <div className="flex gap-1">
-            <span className="w-2 h-2 rounded-full bg-forge-primary animate-bounce" style={{ animationDelay: '0ms' }} />
-            <span className="w-2 h-2 rounded-full bg-forge-primary animate-bounce" style={{ animationDelay: '150ms' }} />
-            <span className="w-2 h-2 rounded-full bg-forge-primary animate-bounce" style={{ animationDelay: '300ms' }} />
-          </div>
+        <div style={{ fontSize: 13, color: 'var(--vx-text-2)' }}>Loading workspace…</div>
+        <div style={{ display: 'flex', gap: 5 }}>
+          {[0, 1, 2].map((dot) => (
+            <span
+              key={dot}
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: '50%',
+                background: 'var(--vx-cyan)',
+                animation: 'vx-bounce 1s infinite',
+                animationDelay: `${dot * 120}ms`,
+              }}
+            />
+          ))}
         </div>
-        <p className="text-xs text-forge-textDim animate-fade-in">{tips[tipIndex]}</p>
+        <p style={{ fontSize: 11.5, color: 'var(--vx-muted)' }}>{tips[tipIndex]}</p>
       </div>
     </div>
   )
@@ -128,7 +145,7 @@ function App() {
     if (pathPage) return pathPage
     return localStorage.getItem('vux_onboarded') ? 'home' : 'landing'
   })
-  const [username, _setUsername] = useState(localStorage.getItem('vux_username') || 'Developer')
+  const [username, setUsername] = useState(localStorage.getItem('vux_username') || 'Developer')
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
     if (!localStorage.getItem('vux_onboarded')) return false
     const expiresAt = Number(localStorage.getItem('vux_supabase_expires_at') || 0)
@@ -141,14 +158,12 @@ function App() {
     return true
   })
   const [theme, setTheme] = useState(() => localStorage.getItem('vux_theme') || 'dark')
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(
-    () => localStorage.getItem('vux_sidebar_collapsed') === 'true'
-  )
 
   useEffect(() => {
-    localStorage.setItem('vux_sidebar_collapsed', String(sidebarCollapsed))
-  }, [sidebarCollapsed])
+    document.documentElement.classList.remove('dark', 'light')
+    document.documentElement.classList.add(theme)
+    localStorage.setItem('vux_theme', theme)
+  }, [theme])
 
   const setCurrentPage = (page) => {
     setCurrentPageState(page)
@@ -157,12 +172,6 @@ function App() {
       window.history.pushState({}, '', path)
     }
   }
-
-  useEffect(() => {
-    document.documentElement.classList.remove('dark', 'light')
-    document.documentElement.classList.add(theme)
-    localStorage.setItem('vux_theme', theme)
-  }, [theme])
 
   useEffect(() => {
     const handlePopState = () => {
@@ -174,16 +183,17 @@ function App() {
     return () => window.removeEventListener('popstate', handlePopState)
   }, [isAuthenticated])
 
-  const handleGetStarted = () => {
-    setCurrentPage('auth')
-  }
+  // Studio pages own the scroll container; jump back to the top when leaving them.
+  useEffect(() => {
+    const content = document.getElementById('app-content')
+    if (content) content.scrollTop = 0
+  }, [currentPage])
 
-  const handleTerms = () => {
-    setCurrentPage('terms')
-  }
+  const handleGetStarted = () => setCurrentPage('auth')
+  const handleTerms = () => setCurrentPage('terms')
 
   const handleUsernameContinue = (value, vibe) => {
-    _setUsername(value)
+    setUsername(value)
     localStorage.setItem('vux_username', value)
     localStorage.setItem('vux_vibe', vibe)
     localStorage.setItem('vux_auth_mode', 'local')
@@ -193,6 +203,15 @@ function App() {
     setCurrentPage('home')
     localStorage.setItem('vux_onboarded', 'true')
   }
+
+  const handleLogout = () => {
+    for (const key of AUTH_KEYS) localStorage.removeItem(key)
+    setIsAuthenticated(false)
+    setCurrentPageState('auth')
+    window.history.pushState({}, '', '/auth')
+  }
+
+  const toggleTheme = () => setTheme((value) => (value === 'dark' ? 'light' : 'dark'))
 
   const renderPage = () => {
     if (!isAuthenticated) {
@@ -218,7 +237,7 @@ function App() {
       return <Landing onGetStarted={handleGetStarted} onTerms={handleTerms} />
     }
 
-    switch(currentPage) {
+    switch (currentPage) {
       case 'home': return <Home setCurrentPage={setCurrentPage} username={username} />
       case 'home-controller': return <HomeController setCurrentPage={setCurrentPage} />
       case 'chat': return <Chat setCurrentPage={setCurrentPage} username={username} />
@@ -226,11 +245,11 @@ function App() {
       case 'image': return <Image setCurrentPage={setCurrentPage} username={username} />
       case 'object3d': return <Object3D setCurrentPage={setCurrentPage} username={username} />
       case 'vision': return <Vision setCurrentPage={setCurrentPage} username={username} />
-      case 'settings': return <Settings setCurrentPage={setCurrentPage} username={username} />
+      case 'settings': return <Settings setCurrentPage={setCurrentPage} username={username} theme={theme} onToggleTheme={toggleTheme} />
       case 'help': return <Help setCurrentPage={setCurrentPage} username={username} />
       case 'terms': return <Terms onBack={() => setCurrentPage('home')} />
-      case 'auth': return <AuthPage />
-      case 'auth-callback': return <AuthPage />
+      case 'auth': return <AuthPage onSuccess={(value) => handleUsernameContinue(value, 'Fast launch')} />
+      case 'auth-callback': return <AuthPage onSuccess={(value) => handleUsernameContinue(value, 'Fast launch')} />
       default: return <Home setCurrentPage={setCurrentPage} username={username} />
     }
   }
@@ -238,189 +257,16 @@ function App() {
   if (!isAuthenticated) return renderPage()
 
   return (
-    <div className="flex min-h-screen bg-forge-bg text-forge-text">
-      {/* Mobile Menu Overlay */}
-      {mobileMenuOpen && (
-        <div 
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 lg:hidden"
-          onClick={() => setMobileMenuOpen(false)}
-        />
-      )}
-
-      {/* Sidebar */}
-      <aside 
-        className={`fixed lg:sticky lg:top-0 lg:h-screen z-50 flex flex-col transition-all duration-300 ${
-          sidebarCollapsed ? 'w-16' : 'w-64'
-        } ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} ${
-          mobileMenuOpen ? 'h-screen' : 'lg:h-screen'
-        } bg-forge-surface border-r border-forge-border`}
-      >
-        {/* Logo */}
-        <div className={`flex items-center gap-3 border-b border-forge-border ${sidebarCollapsed ? 'justify-center p-4' : 'p-6'}`}>
-          <Logo className="h-8 w-8 flex-shrink-0" />
-          {!sidebarCollapsed && (
-            <div className="flex flex-col">
-              <span className="font-display font-bold text-lg text-forge-primary tracking-tight">VUX</span>
-              <span className="text-xs text-forge-textMuted">AI STUDIO</span>
-            </div>
-          )}
-        </div>
-
-        {/* Navigation */}
-        <nav className="flex flex-col gap-1 flex-1 min-h-0 overflow-y-auto p-4">
-          <button
-            onClick={() => { setCurrentPage('home'); setMobileMenuOpen(false); }}
-            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
-              currentPage === 'home' 
-                ? 'bg-forge-primaryLight text-forge-primary border-l-2 border-forge-primary' 
-                : 'text-forge-textMuted hover:bg-forge-surfaceLow'
-            }`}
-            title="Home"
-          >
-            <span className="text-xl flex-shrink-0">🏠</span>
-            {!sidebarCollapsed && <span className="font-medium">Home</span>}
-          </button>
-          <button
-            onClick={() => { setCurrentPage('chat'); setMobileMenuOpen(false); }}
-            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
-              currentPage === 'chat' 
-                ? 'bg-forge-aiLight text-forge-ai border-l-2 border-forge-ai' 
-                : 'text-forge-textMuted hover:bg-forge-surfaceLow'
-            }`}
-            title="Chat"
-          >
-            <span className="text-xl flex-shrink-0">💬</span>
-            {!sidebarCollapsed && <span className="font-medium">Chat</span>}
-          </button>
-          <button
-            onClick={() => { setCurrentPage('home-controller'); setMobileMenuOpen(false); }}
-            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
-              currentPage === 'home-controller'
-                ? 'bg-forge-techLight text-forge-tech border-l-2 border-forge-tech'
-                : 'text-forge-textMuted hover:bg-forge-surfaceLow'
-            }`}
-            title="Home Controller"
-          >
-            <span className="text-xl flex-shrink-0">⌁</span>
-            {!sidebarCollapsed && <span className="font-medium">Home Controller</span>}
-          </button>
-          <button
-            onClick={() => { setCurrentPage('studio'); setMobileMenuOpen(false); }}
-            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
-              currentPage === 'studio' 
-                ? 'bg-forge-techLight text-forge-tech border-l-2 border-forge-tech' 
-                : 'text-forge-textMuted hover:bg-forge-surfaceLow'
-            }`}
-            title="Studio"
-          >
-            <span className="text-xl flex-shrink-0">💻</span>
-            {!sidebarCollapsed && <span className="font-medium">Studio</span>}
-          </button>
-          <button
-            onClick={() => { setCurrentPage('image'); setMobileMenuOpen(false); }}
-            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
-              currentPage === 'image' 
-                ? 'bg-forge-primaryLight text-forge-primary border-l-2 border-forge-primary' 
-                : 'text-forge-textMuted hover:bg-forge-surfaceLow'
-            }`}
-            title="Image Generator"
-          >
-            <span className="text-xl flex-shrink-0">🎨</span>
-            {!sidebarCollapsed && <span className="font-medium">Image</span>}
-          </button>
-          <button
-            onClick={() => { setCurrentPage('object3d'); setMobileMenuOpen(false); }}
-            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
-              currentPage === 'object3d' 
-                ? 'bg-forge-techLight text-forge-tech border-l-2 border-forge-tech' 
-                : 'text-forge-textMuted hover:bg-forge-surfaceLow'
-            }`}
-            title="3D Objects"
-          >
-            <span className="text-xl flex-shrink-0">🎲</span>
-            {!sidebarCollapsed && <span className="font-medium">3D Object</span>}
-          </button>
-          <button
-            onClick={() => { setCurrentPage('vision'); setMobileMenuOpen(false); }}
-            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
-              currentPage === 'vision'
-                ? 'bg-forge-techLight text-forge-tech border-l-2 border-forge-tech'
-                : 'text-forge-textMuted hover:bg-forge-surfaceLow'
-            }`}
-            title="Live App Vision"
-          >
-            <span className="text-xl flex-shrink-0">📸</span>
-            {!sidebarCollapsed && <span className="font-medium">Live App Vision</span>}
-          </button>
-          <button
-            onClick={() => { setCurrentPage('settings'); setMobileMenuOpen(false); }}
-            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
-              currentPage === 'settings' 
-                ? 'bg-forge-surfaceHigh text-forge-text border-l-2 border-forge-borderActive' 
-                : 'text-forge-textMuted hover:bg-forge-surfaceLow'
-            }`}
-            title="Settings"
-          >
-            <span className="text-xl flex-shrink-0">⚙️</span>
-            {!sidebarCollapsed && <span className="font-medium">Settings</span>}
-          </button>
-          <button
-            onClick={() => { setCurrentPage('help'); setMobileMenuOpen(false); }}
-            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
-              currentPage === 'help' 
-                ? 'bg-forge-surfaceHigh text-forge-text border-l-2 border-forge-borderActive' 
-                : 'text-forge-textMuted hover:bg-forge-surfaceLow'
-            }`}
-            title="Help"
-          >
-            <span className="text-xl flex-shrink-0">❓</span>
-            {!sidebarCollapsed && <span className="font-medium">Help</span>}
-          </button>
-        </nav>
-
-        {/* User Section */}
-        <div className="p-4 border-t border-forge-border">
-          <div className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-forge-surfaceLow transition-all cursor-pointer">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-forge-primary to-forge-primaryHover flex items-center justify-center text-white font-bold flex-shrink-0">
-              {username.charAt(0).toUpperCase()}
-            </div>
-            {!sidebarCollapsed && (
-              <div className="flex-1 min-w-0">
-                <div className="font-medium text-sm truncate">{username}</div>
-                <div className="text-xs text-forge-textMuted">Developer</div>
-              </div>
-            )}
-          </div>
-          <button
-            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-            className="w-full mt-2 px-4 py-2 text-xs text-forge-textMuted hover:text-forge-text hover:bg-forge-surfaceLow rounded-lg transition-all"
-          >
-            {sidebarCollapsed ? '→' : '← Collapse'}
-          </button>
-          <button
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="w-full mt-2 px-4 py-2 text-xs text-forge-textMuted hover:text-forge-text hover:bg-forge-surfaceLow rounded-lg transition-all"
-          >
-            {theme === 'dark' ? '☀️ Light' : '🌙 Dark'}
-          </button>
-        </div>
-      </aside>
-
-      {/* Mobile Menu Button */}
-      <button
-        onClick={() => setMobileMenuOpen(true)}
-        className="lg:hidden fixed top-4 left-4 z-30 w-10 h-10 rounded-lg bg-forge-surface border border-forge-border flex items-center justify-center"
-      >
-        ☰
-      </button>
-
-      {/* Main Content */}
-      <main className="flex-1 min-w-0 overflow-hidden lg:ml-0">
-        <div key={currentPage} className="page-enter h-full min-w-0">
-          <Suspense fallback={<PageLoader />}>{renderPage()}</Suspense>
-        </div>
-      </main>
-    </div>
+    <AppShell
+      currentPage={currentPage}
+      onNavigate={setCurrentPage}
+      username={username}
+      theme={theme}
+      onToggleTheme={toggleTheme}
+      onLogout={handleLogout}
+    >
+      <Suspense fallback={<PageLoader />}>{renderPage()}</Suspense>
+    </AppShell>
   )
 }
 

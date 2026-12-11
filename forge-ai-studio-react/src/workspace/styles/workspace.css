@@ -15,7 +15,7 @@
 }
 
 .workspace-shell {
-  height: 100dvh;
+  height: 100%;
   min-height: 0;
   overflow: hidden;
 }
@@ -464,4 +464,18 @@
   .workspace-mode-option {
     transition: none !important;
   }
+}
+
+/* Lucide icons in the workspace tool menu */
+.workspace-tool-menu-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.workspace-tool-menu-icon svg {
+  width: 17px;
+  height: 17px;
 }

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, Suspense } from 'react'
+import { Box, Check, Download, ImagePlus, Lightbulb, MessageSquare, SlidersHorizontal, Sparkles, X } from 'lucide-react'
 import { Canvas } from '@react-three/fiber'
 import { Bounds, OrbitControls, Environment, useGLTF, ContactShadows } from '@react-three/drei'
 import { apiUrl } from '../lib/api.js'
@@ -14,7 +15,7 @@ function PlaceholderObject() {
   return (
     <mesh>
       <boxGeometry args={[2, 2, 2]} />
-      <meshStandardMaterial color="#06b6d4" wireframe />
+      <meshStandardMaterial color="#38d9f5" wireframe />
     </mesh>
   )
 }
@@ -255,39 +256,50 @@ export function Object3D({ setCurrentPage: _setCurrentPage, username: _username 
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-full">
       {/* Top Bar */}
-      <header className="flex items-center justify-between px-4 lg:px-8 py-4 border-b border-forge-border bg-forge-surface/50 backdrop-blur-sm sticky top-0 z-10 slide-in">
-        <div className="flex items-center gap-4">
-          <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-forge-primary to-forge-ai flex items-center justify-center glow-pulse">
-            <span className="text-xl wave-animation">🎲</span>
+      <header className="flex items-center justify-between gap-3 px-4 lg:px-6 py-3 border-b border-forge-border bg-forge-surface/60 backdrop-blur-sm sticky top-0 z-10">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-lg bg-forge-primaryLight border border-forge-border flex items-center justify-center text-forge-primary flex-shrink-0">
+            <Box size={18} />
           </div>
-          <h1 className="text-2xl font-display font-bold text-white">
-            Terra — 3D Object Generator
-          </h1>
+          <div>
+            <h1 className="text-lg font-display font-semibold text-white leading-tight">3D Object</h1>
+            <p className="text-[11px] text-forge-textMuted">Generate a model from text or an image</p>
+          </div>
         </div>
-        <div className="flex items-center gap-2 lg:gap-4">
-          <button 
+        <div className="flex items-center gap-2">
+          <button
             onClick={() => setShowChat(!showChat)}
-            className={`w-8 h-8 lg:w-10 lg:h-10 rounded-lg border flex items-center justify-center transition-all magnetic-button ${
-              showChat 
-                ? 'bg-forge-primary text-black border-forge-primary' 
+            aria-pressed={showChat}
+            aria-label="Toggle AI assistant"
+            title="AI assistant"
+            className={`w-9 h-9 rounded-lg border flex items-center justify-center transition-all ${
+              showChat
+                ? 'bg-forge-primary text-black border-forge-primary'
                 : 'bg-forge-surfaceLow border-forge-border hover:bg-forge-surfaceHigh hover:border-forge-primary'
             }`}
           >
-            💬
+            <MessageSquare size={17} />
           </button>
-          <button 
+          <button
             onClick={() => setShowSettings(!showSettings)}
-            className="w-8 h-8 lg:w-10 lg:h-10 rounded-lg bg-forge-surfaceLow border border-forge-border flex items-center justify-center hover:bg-forge-surfaceHigh hover:border-forge-primary transition-all magnetic-button"
+            aria-pressed={showSettings}
+            aria-label="Toggle 3D settings"
+            title="3D settings"
+            className={`w-9 h-9 rounded-lg border flex items-center justify-center transition-all ${
+              showSettings
+                ? 'bg-forge-primary text-black border-forge-primary'
+                : 'bg-forge-surfaceLow border-forge-border hover:bg-forge-surfaceHigh hover:border-forge-primary'
+            }`}
           >
-            ⚙️
+            <SlidersHorizontal size={17} />
           </button>
         </div>
       </header>
 
       {/* Main Content */}
-      <div className="p-4 lg:p-8 pb-24">
+      <div className="p-4 lg:p-6 pb-16">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Main Generation Area - 2 cols */}
           <div className="col-span-1 lg:col-span-2 space-y-6">
@@ -303,7 +315,7 @@ export function Object3D({ setCurrentPage: _setCurrentPage, username: _username 
                       : 'bg-forge-surfaceLow border border-forge-border hover:border-forge-primary'
                   }`}
                 >
-                  📝 Text to 3D
+                  Text to 3D
                 </button>
                 <button
                   onClick={() => setMode('image')}
@@ -313,16 +325,16 @@ export function Object3D({ setCurrentPage: _setCurrentPage, username: _username 
                       : 'bg-forge-surfaceLow border border-forge-border hover:border-forge-primary'
                   }`}
                 >
-                  🖼️ Image to 3D
+                  Image to 3D
                 </button>
               </div>
             </div>
 
             {/* Input Section */}
-                      : 'bg-forge-surfaceLow border border-forge-border hover:border-forge-primary'
+            <div className="bg-forge-surface border border-forge-border rounded-2xl p-6 relative overflow-hidden scale-in">
               <div className="absolute inset-0 overflow-hidden pointer-events-none">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-forge-primary/10 rounded-full blur-3xl float-animation"></div>
-                <div className="absolute bottom-0 left-0 w-48 h-48 bg-forge-ai/10 rounded-full blur-3xl float-animation" style={{ animationDelay: '1s' }}></div>
+                <div className="absolute top-0 right-0 w-[256px] h-[256px] bg-forge-primary/10 rounded-full blur-3xl float-animation"></div>
+                <div className="absolute bottom-0 left-0 w-[192px] h-[192px] bg-forge-ai/10 rounded-full blur-3xl float-animation" style={{ animationDelay: '1s' }}></div>
               </div>
 
               <div className="relative z-10">
@@ -342,9 +354,10 @@ export function Object3D({ setCurrentPage: _setCurrentPage, username: _username 
                         />
                         <button
                           onClick={clearImage}
-                          className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full text-xs hover:bg-red-600 transition-all"
+                          aria-label="Remove reference image"
+                          className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full hover:bg-red-600 transition-all grid place-items-center"
                         >
-                          ✕
+                          <X size={13} />
                         </button>
                       </div>
                     ) : (
@@ -352,7 +365,7 @@ export function Object3D({ setCurrentPage: _setCurrentPage, username: _username 
                         onClick={() => fileInputRef.current?.click()}
                         className="w-full h-32 border-2 border-dashed border-forge-border rounded-xl flex flex-col items-center justify-center hover:border-forge-primary hover:bg-forge-primary/5 transition-all"
                       >
-                        <span className="text-3xl mb-2">📤</span>
+                        <ImagePlus size={28} className="mb-2 text-forge-textMuted" aria-hidden="true" />
                         <span className="text-sm text-forge-textMuted">Click to upload image</span>
                       </button>
                     )}
@@ -415,7 +428,7 @@ export function Object3D({ setCurrentPage: _setCurrentPage, username: _username 
                     </>
                   ) : (
                     <>
-                      <span className="wave-animation">✨</span> Generate 3D Model
+                      <Sparkles size={17} aria-hidden="true" /> Generate 3D Model
                     </>
                   )}
                 </button>
@@ -458,14 +471,14 @@ export function Object3D({ setCurrentPage: _setCurrentPage, username: _username 
                     <div className="flex items-center gap-2">
                       <button
                         onClick={downloadModel}
-                        className="px-3 py-1.5 bg-forge-surfaceLow border border-forge-border rounded-lg text-sm hover:bg-forge-surfaceHigh transition-all"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-forge-surfaceLow border border-forge-border rounded-lg text-sm hover:bg-forge-surfaceHigh transition-all"
                       >
-                        📥 Download {activeModelInfo?.preview ? 'PNG' : 'GLB'}
+                        <Download size={15} aria-hidden="true" /> Download {activeModelInfo?.preview ? 'PNG' : 'GLB'}
                       </button>
                     </div>
                   </div>
 
-                  <div className="rounded-xl overflow-hidden border border-forge-border bg-black/20" style={{ height: '400px' }}>
+                  <div className="model-viewer-canvas rounded-xl overflow-hidden border border-forge-border bg-black/20">
                     {activeModelInfo?.preview ? (
                       <img
                         src={generatedModel}
@@ -511,7 +524,7 @@ export function Object3D({ setCurrentPage: _setCurrentPage, username: _username 
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <span className="text-4xl">🎲</span>
+                          <Box size={30} className="text-forge-textDim" aria-hidden="true" />
                         )}
                       </div>
                       <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity rounded-lg flex items-center justify-center">
@@ -532,7 +545,7 @@ export function Object3D({ setCurrentPage: _setCurrentPage, username: _username 
             <div className="space-y-6">
               <div className="bg-forge-surface border border-forge-border rounded-2xl p-6 animate-fadeIn">
                 <h2 className="text-lg font-display font-semibold mb-4 flex items-center gap-2">
-                  <span className="wave-animation">💬</span> AI Assistant
+                  <MessageSquare size={17} className="text-forge-primary" aria-hidden="true" /> AI Assistant
                 </h2>
                 
                 <div className="space-y-3 mb-4 max-h-96 overflow-y-auto">
@@ -624,25 +637,15 @@ export function Object3D({ setCurrentPage: _setCurrentPage, username: _username 
                 <div className="absolute top-0 right-0 w-24 h-24 bg-forge-ai/10 rounded-full blur-2xl float-animation"></div>
                 <div className="relative z-10">
                   <h2 className="text-lg font-display font-semibold mb-3 flex items-center gap-2">
-                    <span className="wave-animation">💡</span> TIPS
+                    <Lightbulb size={17} className="text-forge-warning" aria-hidden="true" /> TIPS
                   </h2>
                   <ul className="space-y-2 text-sm text-forge-textMuted">
-                    <li className="flex items-start gap-2">
-                      <span className="text-forge-primary">✓</span>
-                      <span>Be specific about shapes and proportions</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <span className="text-forge-primary">✓</span>
-                      <span>Mention materials and textures</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <span className="text-forge-primary">✓</span>
-                      <span>Describe the viewing angle</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <span className="text-forge-primary">✓</span>
-                      <span>Use reference images for accuracy</span>
-                    </li>
+                    {['Be specific about shapes and proportions', 'Mention materials and textures', 'Describe the viewing angle', 'Use reference images for accuracy'].map((tip) => (
+                      <li key={tip} className="flex items-start gap-2">
+                        <Check size={14} className="mt-0.5 flex-shrink-0 text-forge-primary" aria-hidden="true" />
+                        <span>{tip}</span>
+                      </li>
+                    ))}
                   </ul>
                 </div>
               </div>
@@ -668,5 +671,28 @@ export function Object3D({ setCurrentPage: _setCurrentPage, username: _username 
           )}
         </div>
       </div>
+
+      {previewLightboxOpen && generatedModel && activeModelInfo?.preview && (
+        <div
+          className="fixed inset-0 z-[100] flex flex-col bg-black/95 p-4 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-label="3D concept preview"
+        >
+          <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+            <span className="truncate text-sm text-white">{activeModelInfo?.prompt || '3D concept preview'}</span>
+            <div className="flex shrink-0 items-center gap-2">
+              <button onClick={() => setPreviewZoom((zoom) => Math.max(0.5, +(zoom - 0.25).toFixed(2)))} className="h-9 w-9 border border-white/15 text-white hover:bg-white/10" title="Zoom out" aria-label="Zoom out">−</button>
+              <button onClick={() => setPreviewZoom(1)} className="h-9 min-w-12 border border-white/15 px-2 text-xs text-white hover:bg-white/10" title="Reset zoom">{Math.round(previewZoom * 100)}%</button>
+              <button onClick={() => setPreviewZoom((zoom) => Math.min(3, +(zoom + 0.25).toFixed(2)))} className="h-9 w-9 border border-white/15 text-white hover:bg-white/10" title="Zoom in" aria-label="Zoom in">+</button>
+              <button onClick={() => setPreviewLightboxOpen(false)} className="h-9 w-9 border border-white/15 text-white hover:bg-white/10" title="Close preview" aria-label="Close preview">×</button>
+            </div>
+          </div>
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto py-4">
+            <img src={generatedModel} alt="3D concept preview" className="max-h-full max-w-full object-contain transition-transform duration-200" style={{ transform: `scale(${previewZoom})` }} />
+          </div>
+        </div>
+      )}
+    </div>
   )
 }

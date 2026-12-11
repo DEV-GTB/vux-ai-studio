@@ -220,7 +220,9 @@ body {
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    /* End on `none` so the finished animation does not leave a transform
+       behind; a lingering transform would re-anchor fixed-position dialogs. */
+    transform: none;
   }
 }
 

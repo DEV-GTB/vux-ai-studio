@@ -1,97 +1,207 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  AlertCircle,
+  ArrowRight,
+  BookOpen,
+  Box,
+  Bug,
+  CheckCircle2,
+  ChevronDown,
+  CircleHelp,
+  Image as ImageIcon,
+  Keyboard,
+  Lightbulb,
+  MessageCircle,
+  RefreshCw,
+  Rocket,
+  Search,
+  Send,
+  Settings2,
+  Sparkles,
+} from 'lucide-react'
 import { apiUrl } from '../lib/api.js'
 
-export function Help({ setCurrentPage: _setCurrentPage, username }) {
-  const [searchQuery, setSearchQuery] = useState('')
-  const [selectedCategory, setSelectedCategory] = useState('all')
-  const [feedbackType, setFeedbackType] = useState(null) // 'suggestion' | 'bug'
-  const [feedbackText, setFeedbackText] = useState('')
-  const [storedFeedback, setStoredFeedback] = useState([])
-  const [loadingFeedback, setLoadingFeedback] = useState(false)
+const CATEGORIES = [
+  { id: 'all', label: 'All topics' },
+  { id: 'getting-started', label: 'Getting started' },
+  { id: 'ai', label: 'AI assistant' },
+  { id: 'images', label: 'Images & 3D' },
+  { id: 'studio', label: 'Studio' },
+  { id: 'account', label: 'Account' },
+]
 
-  const loadStoredFeedback = async () => {
-    setLoadingFeedback(true)
+const ARTICLES = [
+  {
+    id: 'start',
+    title: 'Start your first project',
+    category: 'getting-started',
+    readTime: '4 min',
+    excerpt: 'Move from the Home dashboard into a working project in three steps.',
+    body: 'Open Home, choose New Project, then pick a template. Studio opens with the workspace ready. You can also start from Chat if you only want to plan or write code. Everything you create during the preview stays in this browser.',
+  },
+  {
+    id: 'assistant',
+    title: 'Get better answers from the assistant',
+    category: 'ai',
+    readTime: '5 min',
+    excerpt: 'Write prompts that give VUX AI the context it needs.',
+    body: 'Say what you want to build, what you already have, and what should stay the same. Paste errors in full. For long tasks, ask for a plan first, then work through it one step at a time. Ask VUX AI to explain unfamiliar code before changing it.',
+  },
+  {
+    id: 'images',
+    title: 'Generate images and 3D objects',
+    category: 'images',
+    readTime: '4 min',
+    excerpt: 'Use prompts, aspect ratios, and styles without hunting through settings.',
+    body: 'On Image Generation, describe the scene, choose an aspect ratio and style, then press Generate image. Every result is collected under Recent generations, where you can reopen, download, or reuse it as a reference. On 3D Object, describe the shape you want or upload an image to convert.',
+  },
+  {
+    id: 'studio',
+    title: 'Work inside Studio',
+    category: 'studio',
+    readTime: '6 min',
+    excerpt: 'Understand the editor, file tree, and AI panel.',
+    body: 'Studio keeps files on the left, the editor in the centre, and the assistant on the right. Use the AI panel for plans and edits, and keep related files open so the assistant has the context you already have. Save a working version before a large refactor.',
+  },
+  {
+    id: 'account',
+    title: 'Sign in and manage your session',
+    category: 'account',
+    readTime: '3 min',
+    excerpt: 'Preview access uses a username only.',
+    body: 'Enter a username on the sign-in screen to open the workspace. The session is stored on this device, so a reload keeps you signed in. Use Settings → Account → Log out to clear the session, or clear site data in your browser.',
+  },
+  {
+    id: 'shortcuts',
+    title: 'Keyboard shortcuts',
+    category: 'studio',
+    readTime: '2 min',
+    excerpt: 'The fastest path around the workspace.',
+    body: 'Ctrl + K opens the command palette. Esc closes menus and dialogs. Enter sends a chat message and Shift + Enter adds a new line. Ctrl + Enter generates an image. These shortcuts are also listed in Settings.',
+  },
+]
+
+const FAQS = [
+  {
+    q: 'Do I need an email or password?',
+    a: 'No. During the preview you sign in with a username only. The session is stored in this browser, and email sign-in returns after the preview.',
+  },
+  {
+    q: 'Where are my chats saved?',
+    a: 'Chat threads and preferences are saved in this browser. Clearing site data or using Settings → Account → Log out removes them. Nothing is sent to a database during the preview.',
+  },
+  {
+    q: 'What can VUX AI create?',
+    a: 'Chat answers and code, watermark-free images, and 3D object files. Each workspace is available from the sidebar and from the Home quick tools.',
+  },
+  {
+    q: 'Why did a request fail?',
+    a: 'The workspace has automatic fallbacks, but a service can still be busy. Wait a few seconds and try again. If chat keeps failing, open Help → Contact and send a report with the steps you took.',
+  },
+  {
+    q: 'Can I download what I create?',
+    a: 'Yes. Generated images have a Download button in the preview and in Recent generations. 3D models can be downloaded from the 3D workspace.',
+  },
+  {
+    q: 'Is there a support team online right now?',
+    a: 'This is a preview build. Reports sent from this page are stored with the workspace for the team building it; there is no live chat or phone support during the preview.',
+  },
+]
+
+const SHORTCUTS = [
+  { keys: ['Ctrl', 'K'], action: 'Open the command palette' },
+  { keys: ['Esc'], action: 'Close a menu, dialog, or palette' },
+  { keys: ['Enter'], action: 'Send a chat message' },
+  { keys: ['Shift', 'Enter'], action: 'Add a new line in chat' },
+  { keys: ['Ctrl', 'Enter'], action: 'Generate an image' },
+  { keys: ['Ctrl', 'S'], action: 'Save the active Studio file' },
+]
+
+const QUICK_LINKS = [
+  { label: 'Getting started', icon: Rocket, target: 'getting-started' },
+  { label: 'Ask the assistant', icon: MessageCircle, page: 'chat' },
+  { label: 'Create an image', icon: ImageIcon, page: 'image' },
+  { label: 'Build a 3D object', icon: Box, page: 'object3d' },
+  { label: 'Keyboard shortcuts', icon: Keyboard, target: 'shortcuts' },
+  { label: 'Workspace settings', icon: Settings2, page: 'settings' },
+]
+
+function Article({ article, open, onToggle }) {
+  return (
+    <div className="faq-item">
+      <button type="button" className="faq-q" onClick={onToggle} aria-expanded={open}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+          <BookOpen size={16} style={{ color: 'var(--vx-cyan)', flexShrink: 0 }} />
+          <span>
+            {article.title}
+            <span style={{ display: 'block', marginTop: 3, fontSize: 11.5, fontWeight: 400, color: 'var(--vx-muted)' }}>
+              {CATEGORIES.find((category) => category.id === article.category)?.label} · {article.readTime}
+            </span>
+          </span>
+        </span>
+        <ChevronDown size={16} style={{ flexShrink: 0, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 160ms ease' }} />
+      </button>
+      {open && <div className="faq-a">{article.body}</div>}
+    </div>
+  )
+}
+
+export function Help({ setCurrentPage, username }) {
+  const [searchQuery, setSearchQuery] = useState('')
+  const [category, setCategory] = useState('all')
+  const [openArticle, setOpenArticle] = useState('')
+  const [openFaq, setOpenFaq] = useState(0)
+  const [feedbackType, setFeedbackType] = useState('suggestion')
+  const [feedbackText, setFeedbackText] = useState('')
+  const [reports, setReports] = useState([])
+  const [loadingReports, setLoadingReports] = useState(false)
+  const [feedbackStatus, setFeedbackStatus] = useState({ tone: '', message: '' })
+
+  const loadReports = async () => {
+    setLoadingReports(true)
     try {
       const response = await fetch(apiUrl('/api/feedback'))
       const data = await response.json().catch(() => ({}))
-      if (response.ok) setStoredFeedback(data.items || [])
+      if (response.ok) setReports(Array.isArray(data.items) ? data.items : [])
     } catch {
-      // best effort
+      /* reports are optional; the form still works */
     } finally {
-      setLoadingFeedback(false)
+      setLoadingReports(false)
     }
   }
 
   useEffect(() => {
-    loadStoredFeedback()
+    loadReports()
   }, [])
 
-  const categories = [
-    { id: 'all', name: 'All Topics', icon: '📚' },
-    { id: 'getting-started', name: 'Getting Started', icon: '🚀' },
-    { id: 'studio', name: 'Studio', icon: '💻' },
-    { id: 'ai', name: 'AI Assistant', icon: '🤖' },
-    { id: 'deploy', name: 'Deployment', icon: '🚀' },
-    { id: 'account', name: 'Account', icon: '👤' },
-  ]
+  const query = searchQuery.trim().toLowerCase()
 
-  const helpArticles = [
-    { 
-      id: 1, 
-      title: 'Getting Started with VUX AI', 
-      category: 'getting-started',
-      excerpt: 'Learn the basics of setting up your first project and using AI assistance.',
-      readTime: '5 min',
-      popular: true
-    },
-    { 
-      id: 2, 
-      title: 'Using the AI Assistant', 
-      category: 'ai',
-      excerpt: 'Master the AI assistant to write, refactor, and debug code faster.',
-      readTime: '8 min',
-      popular: true
-    },
-    { 
-      id: 3, 
-      title: 'Studio Overview', 
-      category: 'studio',
-      excerpt: 'Tour the editor, terminal, and AI panel features.',
-      readTime: '6 min',
-      popular: false
-    },
-    { 
-      id: 4, 
-      title: 'Deploying Your Project', 
-      category: 'deploy',
-      excerpt: 'Deploy your applications to production with one click.',
-      readTime: '10 min',
-      popular: true
-    },
-    { 
-      id: 5, 
-      title: 'Keyboard Shortcuts', 
-      category: 'studio',
-      excerpt: 'Speed up your workflow with essential keyboard shortcuts.',
-      readTime: '4 min',
-      popular: false
-    },
-    { 
-      id: 6, 
-      title: 'Managing Your Account', 
-      category: 'account',
-      excerpt: 'Update your profile, manage subscriptions, and security settings.',
-      readTime: '7 min',
-      popular: false
-    },
-  ]
+  const filteredArticles = useMemo(() => {
+    return ARTICLES.filter((article) => {
+      const matchesCategory = category === 'all' || article.category === category
+      const matchesQuery = !query
+        || article.title.toLowerCase().includes(query)
+        || article.excerpt.toLowerCase().includes(query)
+        || article.body.toLowerCase().includes(query)
+      return matchesCategory && matchesQuery
+    })
+  }, [category, query])
 
-  const filteredArticles = selectedCategory === 'all' 
-    ? helpArticles.filter(a => a.title.toLowerCase().includes(searchQuery.toLowerCase()))
-    : helpArticles.filter(a => a.category === selectedCategory && a.title.toLowerCase().includes(searchQuery.toLowerCase()))
+  const filteredFaqs = useMemo(() => {
+    if (!query) return FAQS
+    return FAQS.filter((faq) => faq.q.toLowerCase().includes(query) || faq.a.toLowerCase().includes(query))
+  }, [query])
+
+  const scrollTo = (id) => {
+    setSearchQuery('')
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
+
+  const go = (page) => setCurrentPage?.(page)
 
   const submitFeedback = async () => {
     if (!feedbackText.trim()) return
+    setFeedbackStatus({ tone: 'pending', message: 'Sending your report…' })
     try {
       const response = await fetch(apiUrl('/api/feedback'), {
         method: 'POST',
@@ -99,315 +209,276 @@ export function Help({ setCurrentPage: _setCurrentPage, username }) {
         body: JSON.stringify({ type: feedbackType, message: feedbackText.trim(), username }),
       })
       const result = await response.json().catch(() => ({}))
-      if (response.ok && result.success) {
-        alert('✅ Feedback submitted successfully!')
-        setFeedbackText('')
-        setFeedbackType(null)
-        loadStoredFeedback()
-        return
-      }
-    } catch {
-      alert('Could not submit feedback. Please try again.')
+      if (!response.ok) throw new Error(result.error || 'The report could not be sent.')
+      setFeedbackText('')
+      setFeedbackStatus({ tone: 'ok', message: 'Report saved. Thank you — it is attached to this preview workspace.' })
+      loadReports()
+    } catch (error) {
+      setFeedbackStatus({ tone: 'error', message: error.message || 'The report could not be sent. Please try again.' })
     }
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Mobile Header */}
-      <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-forge-border bg-forge-surface/50 backdrop-blur-sm sticky top-0 z-10">
-        <div className="flex items-center gap-3">
-          <button className="w-8 h-8 rounded-lg bg-forge-surfaceLow border border-forge-border flex items-center justify-center">
-            ☰
-          </button>
-          <div>
-            <h1 className="text-lg font-display font-semibold">Help Center</h1>
-            <p className="text-xs text-forge-textMuted">Documentation and support</p>
-          </div>
-        </div>
-        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-forge-primary to-forge-primaryHover flex items-center justify-center text-white font-bold text-sm">
-          {username.charAt(0).toUpperCase()}
-        </div>
-      </header>
-
-      {/* Help Header - Desktop */}
-      <header className="hidden lg:block bg-gradient-to-r from-forge-primary/10 to-forge-ai/10 border-b border-forge-border px-8 py-12">
-        <div className="max-w-4xl">
-          <h1 className="text-4xl font-display font-bold mb-3">How can we help?</h1>
-          <p className="text-lg text-forge-textMuted mb-6">Search our documentation, guides, and FAQs</p>
-          <div className="relative">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search for help articles..."
-              className="w-full bg-forge-surface border border-forge-border rounded-xl px-6 py-4 text-lg focus:outline-none focus:border-forge-primary transition-all"
-            />
-            <button className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-lg bg-forge-primary text-black flex items-center justify-center">
-              🔍
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Mobile Search */}
-      <div className="lg:hidden p-4 border-b border-forge-border bg-forge-surface">
-        <div className="relative">
+    <div className="app-page">
+      <section
+        className="panel"
+        style={{
+          padding: 28,
+          marginBottom: 24,
+          background: 'radial-gradient(600px 260px at 88% 10%, rgba(56,217,245,0.12), transparent 62%), radial-gradient(480px 240px at 60% 100%, rgba(149,133,255,0.12), transparent 65%), var(--vx-card)',
+        }}
+      >
+        <span className="eyebrow"><CircleHelp size={13} /> Help center</span>
+        <h1 style={{ marginTop: 10, fontSize: 30, fontWeight: 650 }}>How can we help?</h1>
+        <p className="section-desc" style={{ maxWidth: 520 }}>Search the guides, read the FAQ, or send a report to the team building VUX AI.</p>
+        <div style={{ position: 'relative', maxWidth: 560, marginTop: 20 }}>
+          <Search size={17} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--vx-muted)', zIndex: 1 }} aria-hidden="true" />
           <input
-            type="text"
+            type="search"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search help articles..."
-            className="w-full bg-forge-surfaceLow border border-forge-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-forge-primary transition-all"
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Search help articles and FAQs…"
+            aria-label="Search help"
+            className="field"
+            style={{ height: 46, paddingLeft: 42, fontSize: 14 }}
           />
-          <button className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg bg-forge-primary text-black flex items-center justify-center text-sm">
-            🔍
-          </button>
         </div>
+      </section>
+
+      <div className="help-grid stagger" style={{ marginBottom: 24 }}>
+        {QUICK_LINKS.slice(0, 4).map((link) => {
+          const Icon = link.icon
+          return (
+            <button
+              key={link.label}
+              type="button"
+              className="panel help-card"
+              onClick={() => (link.page ? go(link.page) : scrollTo(link.target))}
+            >
+              <Icon aria-hidden="true" />
+              <h3>{link.label}</h3>
+              <p>{link.page ? 'Open the workspace' : 'Jump to the guide below'}</p>
+            </button>
+          )
+        })}
       </div>
 
-      <div className="flex-1 flex flex-col lg:flex-row min-h-0">
-        {/* Category Sidebar - Desktop */}
-        <aside className="hidden lg:block w-64 flex-shrink-0 border-r border-forge-border p-4">
-          <h3 className="font-display font-semibold mb-4">CATEGORIES</h3>
-          <div className="space-y-1">
-            {categories.map((category) => (
-              <button
-                key={category.id}
-                onClick={() => setSelectedCategory(category.id)}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
-                  selectedCategory === category.id 
-                    ? 'bg-forge-primaryLight text-forge-primary' 
-                    : 'text-forge-textMuted hover:bg-forge-surfaceLow'
-                }`}
-              >
-                <span>{category.icon}</span>
-                <span className="text-sm font-medium">{category.name}</span>
-              </button>
-            ))}
+      <section id="getting-started" style={{ scrollMarginTop: 16, marginBottom: 26 }}>
+        <div className="section-head">
+          <div>
+            <h2 className="section-title">Getting started</h2>
+            <p className="section-desc">Three steps from sign-in to your first result.</p>
           </div>
-        </aside>
-
-        {/* Mobile Category Filter */}
-        <div className="lg:hidden flex items-center gap-2 px-4 py-3 border-b border-forge-border bg-forge-surface overflow-x-auto">
-          {categories.map((category) => (
-            <button
-              key={category.id}
-              onClick={() => setSelectedCategory(category.id)}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-all whitespace-nowrap ${
-                selectedCategory === category.id 
-                  ? 'bg-forge-primaryLight text-forge-primary' 
-                  : 'bg-forge-surfaceLow text-forge-textMuted'
-              }`}
-            >
-              <span className="text-sm">{category.icon}</span>
-              <span className="text-sm font-medium">{category.name}</span>
-            </button>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }} className="getting-grid">
+          {[
+            { step: '01', title: 'Open the workspace', desc: 'Sign in with a username. No email or password is needed during the preview.', page: 'home', label: 'Go Home' },
+            { step: '02', title: 'Pick a tool', desc: 'Chat for answers, Studio for files, Image for visuals, or 3D for models.', page: 'chat', label: 'Open Chat' },
+            { step: '03', title: 'Save your result', desc: 'Download images and models, or keep working in the browser across reloads.', page: 'image', label: 'Try Image' },
+          ].map((item) => (
+            <div key={item.step} className="panel" style={{ padding: 18 }}>
+              <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, fontWeight: 600, color: 'var(--vx-cyan)' }}>{item.step}</span>
+              <h3 style={{ marginTop: 8, fontSize: 15, fontWeight: 600 }}>{item.title}</h3>
+              <p style={{ marginTop: 5, fontSize: 12.5, lineHeight: 1.55, color: 'var(--vx-text-2)' }}>{item.desc}</p>
+              <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 10, paddingLeft: 0, color: 'var(--vx-cyan)' }} onClick={() => go(item.page)}>
+                {item.label} <ArrowRight size={13} />
+              </button>
+            </div>
           ))}
         </div>
+      </section>
 
-        {/* Main Content */}
-        <main className="flex-1 p-4 lg:p-8 overflow-auto">
-          {/* Popular Articles */}
-          {searchQuery === '' && selectedCategory === 'all' && (
-            <div className="mb-8">
-              <h2 className="text-xl font-display font-semibold mb-4">Popular Articles</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {helpArticles.filter(a => a.popular).map((article) => (
-                  <div key={article.id} className="bg-forge-surface border border-forge-border rounded-xl p-5 hover:border-forge-primary/50 transition-all cursor-pointer">
-                    <div className="flex items-center gap-2 mb-3">
-                      <span className="w-8 h-8 rounded-lg bg-forge-primaryLight flex items-center justify-center text-forge-primary">⚡</span>
-                      <span className="text-xs text-forge-primary font-medium">POPULAR</span>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 300px', gap: 22, alignItems: 'start' }} className="help-layout">
+        <div>
+          <section style={{ marginBottom: 26 }}>
+            <div className="section-head">
+              <div>
+                <h2 className="section-title">Guides</h2>
+                <p className="section-desc">{filteredArticles.length} article{filteredArticles.length === 1 ? '' : 's'}{query ? ` matching “${searchQuery}”` : ''}.</p>
+              </div>
+            </div>
+
+            <div className="chip-row" style={{ marginBottom: 12 }}>
+              {CATEGORIES.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`chip-btn ${category === item.id ? 'is-active' : ''}`}
+                  onClick={() => setCategory(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {filteredArticles.length ? filteredArticles.map((article) => (
+                <Article
+                  key={article.id}
+                  article={article}
+                  open={openArticle === article.id}
+                  onToggle={() => setOpenArticle((current) => (current === article.id ? '' : article.id))}
+                />
+              )) : (
+                <div className="panel" style={{ padding: 22, textAlign: 'center' }}>
+                  <Search size={24} style={{ color: 'var(--vx-muted)', margin: '0 auto 8px' }} />
+                  <p style={{ fontSize: 13.5, fontWeight: 600 }}>No guides match that search</p>
+                  <p style={{ marginTop: 4, fontSize: 12.5, color: 'var(--vx-muted)' }}>Try a shorter phrase, or send a report below.</p>
+                </div>
+              )}
+            </div>
+          </section>
+
+          <section style={{ marginBottom: 26 }}>
+            <div className="section-head">
+              <div>
+                <h2 className="section-title">Frequently asked</h2>
+                <p className="section-desc">Straight answers about the preview.</p>
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {filteredFaqs.length ? filteredFaqs.map((faq, index) => {
+                const open = openFaq === index
+                return (
+                  <div key={faq.q} className="faq-item">
+                    <button type="button" className="faq-q" onClick={() => setOpenFaq(open ? -1 : index)} aria-expanded={open}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                        <CircleHelp size={15} style={{ color: 'var(--vx-cyan)', flexShrink: 0 }} />
+                        {faq.q}
+                      </span>
+                      <ChevronDown size={16} style={{ flexShrink: 0, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 160ms ease' }} />
+                    </button>
+                    {open && <div className="faq-a">{faq.a}</div>}
+                  </div>
+                )
+              }) : (
+                <p style={{ fontSize: 12.5, color: 'var(--vx-muted)' }}>No FAQ matches that search.</p>
+              )}
+            </div>
+          </section>
+
+          <section id="shortcuts" style={{ scrollMarginTop: 16, marginBottom: 26 }}>
+            <div className="section-head">
+              <div>
+                <h2 className="section-title">Keyboard shortcuts</h2>
+                <p className="section-desc">Real shortcuts, wired into this workspace.</p>
+              </div>
+            </div>
+            <div className="panel" style={{ padding: '4px 18px' }}>
+              {SHORTCUTS.map((shortcut) => (
+                <div key={shortcut.action} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 0', borderBottom: '1px solid var(--vx-border-soft)' }}>
+                  <span style={{ fontSize: 13, color: 'var(--vx-text-2)' }}>{shortcut.action}</span>
+                  <span style={{ display: 'flex', gap: 4 }}>
+                    {shortcut.keys.map((key) => (
+                      <kbd key={key} style={{ minWidth: 26, padding: '4px 7px', textAlign: 'center', border: '1px solid var(--vx-border)', borderBottomWidth: 2, borderRadius: 6, background: 'var(--vx-card-2)', fontSize: 10.5, fontWeight: 600, color: 'var(--vx-text-2)' }}>{key}</kbd>
+                    ))}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        <aside style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <section className="panel" style={{ padding: 18 }}>
+            <h2 style={{ fontSize: 15, fontWeight: 600 }}>More in the workspace</h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 10 }}>
+              {QUICK_LINKS.map((link) => {
+                const Icon = link.icon
+                return (
+                  <button
+                    key={link.label}
+                    type="button"
+                    onClick={() => (link.page ? go(link.page) : scrollTo(link.target))}
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 8px', border: 0, borderRadius: 8, background: 'transparent', color: 'var(--vx-text-2)', fontSize: 12.5, textAlign: 'left', cursor: 'pointer' }}
+                    className="tb-menu-item"
+                  >
+                    <Icon size={15} /> {link.label}
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+
+          <section className="insight-card">
+            <span className="eyebrow" style={{ color: 'var(--vx-violet)' }}>Tip</span>
+            <p>Ask VUX AI to explain unfamiliar code before changing it. Understanding first saves a rebuild later.</p>
+          </section>
+
+          <section className="panel" style={{ padding: 18 }}>
+            <h2 style={{ fontSize: 15, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Sparkles size={16} style={{ color: 'var(--vx-cyan)' }} /> Preview note
+            </h2>
+            <p style={{ marginTop: 6, fontSize: 12.5, lineHeight: 1.55, color: 'var(--vx-text-2)' }}>
+              This is an early preview. Features may change while it is live, and there is no live support desk during this period.
+            </p>
+          </section>
+        </aside>
+      </div>
+
+      <section id="contact" style={{ scrollMarginTop: 16, marginTop: 8 }}>
+        <div className="panel" style={{ padding: 22 }}>
+          <div className="section-head" style={{ marginBottom: 12 }}>
+            <div>
+              <h2 className="section-title">Send a report</h2>
+              <p className="section-desc">Found a bug or have a suggestion? Reports are stored with this preview workspace for the team building it.</p>
+            </div>
+            <button type="button" className="btn btn-outline btn-sm" onClick={loadReports} disabled={loadingReports}>
+              <RefreshCw size={14} /> {loadingReports ? 'Loading…' : 'Refresh reports'}
+            </button>
+          </div>
+
+          <div className="chip-row" style={{ marginBottom: 12 }}>
+            <button type="button" className={`chip-btn ${feedbackType === 'suggestion' ? 'is-active' : ''}`} onClick={() => setFeedbackType('suggestion')}>
+              <Lightbulb size={13} style={{ marginRight: 5, verticalAlign: -2 }} /> Suggestion
+            </button>
+            <button type="button" className={`chip-btn ${feedbackType === 'bug' ? 'is-active' : ''}`} onClick={() => setFeedbackType('bug')}>
+              <Bug size={13} style={{ marginRight: 5, verticalAlign: -2 }} /> Bug report
+            </button>
+          </div>
+
+          <label className="field-label" htmlFor="feedback-message">Your report</label>
+          <textarea
+            id="feedback-message"
+            value={feedbackText}
+            onChange={(event) => setFeedbackText(event.target.value)}
+            rows={4}
+            placeholder={feedbackType === 'bug' ? 'What happened, and what did you expect?' : 'What should improve?'}
+            className="field"
+            style={{ height: 'auto', minHeight: 110 }}
+          />
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12, flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-primary" onClick={submitFeedback} disabled={!feedbackText.trim() || feedbackStatus.tone === 'pending'}>
+              <Send size={15} /> {feedbackStatus.tone === 'pending' ? 'Sending…' : 'Send report'}
+            </button>
+            {feedbackStatus.message && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: feedbackStatus.tone === 'error' ? 'var(--vx-error)' : feedbackStatus.tone === 'pending' ? 'var(--vx-muted)' : 'var(--vx-success)' }} role="status">
+                {feedbackStatus.tone === 'error' ? <AlertCircle size={14} /> : feedbackStatus.tone === 'ok' ? <CheckCircle2 size={14} /> : null}
+                {feedbackStatus.message}
+              </span>
+            )}
+          </div>
+
+          {reports.length > 0 && (
+            <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--vx-border-soft)' }}>
+              <h3 style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--vx-muted)' }}>Recent reports</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
+                {reports.slice(0, 5).map((report) => (
+                  <div key={report.id || `${report.date}-${report.message}`} style={{ padding: 12, borderRadius: 9, border: '1px solid var(--vx-border)', background: 'var(--vx-card-2)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--vx-muted)' }}>
+                      <span className="chip" style={{ padding: '1px 7px', fontSize: 10 }}>{report.type === 'bug' ? 'Bug' : 'Suggestion'}</span>
+                      <span>{report.username || 'You'}</span>
+                      {report.date && <span>· {new Date(report.date).toLocaleString()}</span>}
                     </div>
-                    <h3 className="font-semibold mb-2">{article.title}</h3>
-                    <p className="text-sm text-forge-textMuted mb-3">{article.excerpt}</p>
-                    <div className="flex items-center gap-2 text-xs text-forge-textDim">
-                      <span>📖 {article.readTime}</span>
-                    </div>
+                    <p style={{ marginTop: 6, fontSize: 12.5, lineHeight: 1.55, color: 'var(--vx-text-2)' }}>{report.message}</p>
                   </div>
                 ))}
               </div>
             </div>
           )}
-
-          {/* All Articles */}
-          <div>
-            <h2 className="text-xl font-display font-semibold mb-4">
-              {searchQuery ? `Search results for "${searchQuery}"` : 
-               selectedCategory === 'all' ? 'All Articles' : 
-               categories.find(c => c.id === selectedCategory)?.name}
-            </h2>
-            <div className="space-y-3">
-              {filteredArticles.length > 0 ? filteredArticles.map((article) => (
-                <div key={article.id} className="bg-forge-surface border border-forge-border rounded-xl p-5 hover:border-forge-primary/50 transition-all cursor-pointer">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1">
-                      <h3 className="font-semibold mb-2">{article.title}</h3>
-                      <p className="text-sm text-forge-textMuted mb-3">{article.excerpt}</p>
-                      <div className="flex items-center gap-3 text-xs text-forge-textDim">
-                        <span>📖 {article.readTime}</span>
-                        <span>📁 {categories.find(c => c.id === article.category)?.name}</span>
-                      </div>
-                    </div>
-                    <button className="w-8 h-8 rounded-lg bg-forge-surfaceLow border border-forge-border flex items-center justify-center hover:bg-forge-surfaceHigh transition-all flex-shrink-0">
-                      →
-                    </button>
-                  </div>
-                </div>
-              )) : (
-                <div className="text-center py-12">
-                  <div className="text-4xl mb-4">🔍</div>
-                  <h3 className="text-lg font-semibold mb-2">No results found</h3>
-                  <p className="text-forge-textMuted">Try adjusting your search or filter</p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Feedback / Bug Report: sends by email to the support Gmail. No backend or database needed. */}
-          <div className="mt-10 border-t border-forge-border pt-8">
-            <h2 className="text-xl font-display font-semibold mb-2">Send Feedback or Report a Bug</h2>
-            <p className="text-sm text-forge-textMuted mb-4">
-              Tell us what is wrong or what should improve. Your report is saved locally with your account name and
-              report category included. You can view all submitted reports below.
-            </p>
-            <div className="flex gap-3 mb-4">
-              <button
-                type="button"
-                onClick={() => { setFeedbackType('suggestion'); setFeedbackText(''); }}
-                className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all ${
-                  feedbackType === 'suggestion'
-                    ? 'bg-forge-primaryLight border-forge-primary text-forge-primary'
-                    : 'bg-forge-surface border-forge-border text-forge-textMuted hover:bg-forge-surfaceLow'
-                }`}
-              >
-                💡 Suggestion
-              </button>
-              <button
-                type="button"
-                onClick={() => { setFeedbackType('bug'); setFeedbackText(''); }}
-                className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all ${
-                  feedbackType === 'bug'
-                    ? 'bg-forge-primaryLight border-forge-primary text-forge-primary'
-                    : 'bg-forge-surface border-forge-border text-forge-textMuted hover:bg-forge-surfaceLow'
-                }`}
-              >
-                🐛 Bug Report
-              </button>
-            </div>
-            <textarea
-              value={feedbackText}
-              onChange={(e) => setFeedbackText(e.target.value)}
-              placeholder={feedbackType === 'bug' ? 'Describe the bug and what happened...' : 'Describe your suggestion...'}
-              rows={4}
-              className="w-full bg-forge-surface border border-forge-border rounded-xl px-4 py-3 text-sm mb-3 focus:outline-none focus:border-forge-primary transition-all"
-            />
-            <button
-              type="button"
-              onClick={submitFeedback}
-              disabled={!feedbackText.trim()}
-              className="w-full px-4 py-3 bg-forge-primary text-black font-medium rounded-lg hover:bg-forge-primaryHover transition-all text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {feedbackType === 'bug' ? '📩 Send Bug Report' : '📩 Send Suggestion'}
-            </button>
-          </div>
-
-          {/* Previously submitted feedback — stored locally, no email needed */}
-          <div className="mt-8">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-display font-semibold">Submitted Reports</h3>
-              <button
-                type="button"
-                onClick={loadStoredFeedback}
-                disabled={loadingFeedback}
-                className="text-xs px-3 py-1.5 bg-forge-surfaceLow border border-forge-border rounded-lg hover:bg-forge-surfaceHigh transition-all"
-              >
-                {loadingFeedback ? '⏳' : '🔄 Refresh'}
-              </button>
-            </div>
-            {loadingFeedback && storedFeedback.length === 0 && (
-              <p className="text-sm text-forge-textMuted italic">Loading...</p>
-            )}
-            {!loadingFeedback && storedFeedback.length === 0 && (
-              <p className="text-sm text-forge-textMuted">No reports submitted yet.</p>
-            )}
-            {storedFeedback.map((item) => (
-              <div key={item.id} className="bg-forge-surface border border-forge-border rounded-xl p-4 mb-3">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className={`text-xs font-medium px-2 py-0.5 rounded ${item.type === 'bug' ? 'bg-red-500/10 text-red-400' : 'bg-forge-primaryLight text-forge-primary'}`}>
-                    {item.type === 'bug' ? '🐛 Bug' : '💡 Suggestion'}
-                  </span>
-                  <span className="text-xs text-forge-textMuted">{new Date(item.date).toLocaleString()}</span>
-                  {item.emailSent && <span className="text-xs text-green-400">✉️ Email sent</span>}
-                </div>
-                <p className="text-sm font-medium text-white mb-1">{item.username}</p>
-                <p className="text-sm text-forge-textMuted whitespace-pre-wrap">{item.message}</p>
-              </div>
-            ))}
-          </div>
-        </main>
-
-        {/* Quick Links Sidebar - Desktop */}
-        <aside className="hidden lg:block w-80 flex-shrink-0 border-l border-forge-border p-4 space-y-4">
-          <div className="bg-forge-surface border border-forge-border rounded-xl p-4">
-            <h3 className="font-display font-semibold mb-3">QUICK LINKS</h3>
-            <div className="space-y-2">
-              <button className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-forge-surfaceLow transition-all text-left">
-                <span>📖</span>
-                <span className="text-sm">Documentation</span>
-              </button>
-              <button className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-forge-surfaceLow transition-all text-left">
-                <span>🎓</span>
-                <span className="text-sm">Tutorials</span>
-              </button>
-              <button className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-forge-surfaceLow transition-all text-left">
-                <span>💬</span>
-                <span className="text-sm">Community</span>
-              </button>
-              <button
-                onClick={() => { setFeedbackType('bug'); setFeedbackText(''); }}
-                className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-forge-surfaceLow transition-all text-left"
-              >
-                <span>🐛</span>
-                <span className="text-sm">Report Bug</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="bg-gradient-to-br from-forge-primary/20 to-forge-ai/20 border border-forge-primary/30 rounded-xl p-4">
-            <h3 className="font-display font-semibold mb-2">Still need help?</h3>
-            <p className="text-sm text-forge-textMuted mb-4">
-              Our support team is available 24/7 to assist you.
-            </p>
-            <button
-              onClick={() => { setFeedbackType('suggestion'); setFeedbackText(''); }}
-              className="w-full px-4 py-2 bg-forge-primary text-black font-medium rounded-lg hover:bg-forge-primaryHover transition-all text-sm"
-            >
-              Contact Support
-            </button>
-          </div>
-
-          <div className="bg-forge-surface border border-forge-border rounded-xl p-4">
-            <h3 className="font-display font-semibold mb-3">RECENTLY VIEWED</h3>
-            <div className="space-y-2">
-              <button className="w-full text-left px-3 py-2 rounded-lg hover:bg-forge-surfaceLow transition-all">
-                <div className="text-sm font-medium">Getting Started</div>
-                <div className="text-xs text-forge-textDim">Viewed 2 hours ago</div>
-              </button>
-              <button className="w-full text-left px-3 py-2 rounded-lg hover:bg-forge-surfaceLow transition-all">
-                <div className="text-sm font-medium">Deploying Projects</div>
-                <div className="text-xs text-forge-textDim">Viewed yesterday</div>
-              </button>
-            </div>
-          </div>
-        </aside>
-      </div>
-
-      {/* Mobile Contact Support */}
-      <div className="lg:hidden p-4 border-t border-forge-border bg-forge-surface">
-        <button className="w-full px-4 py-3 bg-forge-primary text-black font-medium rounded-lg hover:bg-forge-primaryHover transition-all text-sm">
-          Contact Support
-        </button>
-      </div>
+        </div>
+      </section>
     </div>
   )
 }

@@ -1,453 +1,446 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  Bot,
+  Check,
+  Keyboard,
+  LogOut,
+  Palette,
+  Plug,
+  RefreshCw,
+  Settings2,
+  ShieldCheck,
+  User,
+} from 'lucide-react'
+import { apiUrl } from '../lib/api.js'
 
-export function Settings({ setCurrentPage: _setCurrentPage, username }) {
-  const [activeCategory, setActiveCategory] = useState('appearance')
-  const [theme, setTheme] = useState('obsidian')
-  const [density, setDensity] = useState('comfortable')
-  const [animations, setAnimations] = useState(true)
-  const [categoryPanelOpen, setCategoryPanelOpen] = useState(false)
-  const [notifications, setNotifications] = useState(true)
-  const [autoSave, setAutoSave] = useState(true)
-  const [fontSize, setFontSize] = useState(14)
-  const [isLoggedIn, setIsLoggedIn] = useState(true)
+const PREFS_KEY = 'vux_prefs'
 
-  // Apply theme to document
+const DEFAULT_PREFS = {
+  notifications: true,
+  autoSave: true,
+  animations: true,
+  compact: false,
+  webSearch: true,
+  memory: true,
+  imageTool: true,
+  defaultAspect: '1:1',
+  defaultQuality: 'high',
+}
+
+const SECTIONS = [
+  { id: 'general', label: 'General', icon: Settings2 },
+  { id: 'appearance', label: 'Appearance', icon: Palette },
+  { id: 'models', label: 'AI Models', icon: Bot },
+  { id: 'integrations', label: 'Integrations', icon: Plug },
+  { id: 'shortcuts', label: 'Keyboard Shortcuts', icon: Keyboard },
+  { id: 'account', label: 'Account', icon: User },
+]
+
+const SHORTCUTS = [
+  { keys: ['Ctrl', 'K'], action: 'Open the workspace command palette' },
+  { keys: ['Esc'], action: 'Close a dialog, menu, or the palette' },
+  { keys: ['Enter'], action: 'Send a chat message' },
+  { keys: ['Shift', 'Enter'], action: 'Add a new line in chat' },
+  { keys: ['Ctrl', 'Enter'], action: 'Generate an image from the prompt' },
+  { keys: ['Ctrl', 'S'], action: 'Save the active Studio file' },
+]
+
+function readPrefs() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')
+    return { ...DEFAULT_PREFS, ...(parsed && typeof parsed === 'object' ? parsed : {}) }
+  } catch {
+    return DEFAULT_PREFS
+  }
+}
+
+function Toggle({ checked, onChange, label }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      className={`switch ${checked ? 'is-on' : ''}`}
+      onClick={() => onChange(!checked)}
+    />
+  )
+}
+
+function Row({ title, desc, children }) {
+  return (
+    <div className="settings-row">
+      <div>
+        <div className="settings-row-title">{title}</div>
+        {desc && <div className="settings-row-desc">{desc}</div>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+export function Settings({ setCurrentPage: _setCurrentPage, username, theme = 'dark', onToggleTheme }) {
+  const [activeSection, setActiveSection] = useState('general')
+  const [prefs, setPrefs] = useState(readPrefs)
+  const [health, setHealth] = useState(null)
+  const [checking, setChecking] = useState(false)
+
   useEffect(() => {
-    const themeClass = {
-      obsidian: '',
-      light: 'theme-light',
-      cyber: 'theme-cyber',
-      aurora: 'theme-aurora',
-      dark: 'theme-dark',
-      white: 'theme-white',
-      pink: 'theme-pink',
-      green: 'theme-green',
-      brown: 'theme-brown',
-      lavender: 'theme-lavender',
-    }[theme] || ''
-    document.body.className = themeClass
-  }, [theme])
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)) } catch { /* storage blocked */ }
+    document.documentElement.classList.toggle('vx-reduce-motion', !prefs.animations)
+    document.documentElement.classList.toggle('vx-compact', prefs.compact)
+  }, [prefs])
+
+  const setPref = (key, value) => setPrefs((prev) => ({ ...prev, [key]: value }))
 
   const handleLogout = () => {
-    localStorage.removeItem('vux_onboarded')
-    localStorage.removeItem('vux_username')
-    localStorage.removeItem('vux_vibe')
-    localStorage.removeItem('vux_auth_mode')
-    localStorage.removeItem('vux_local_session')
-    localStorage.removeItem('vux_local_since')
-    localStorage.removeItem('vux_supabase_token')
-    localStorage.removeItem('vux_supabase_refresh')
-    localStorage.removeItem('vux_supabase_expires_at')
-    setIsLoggedIn(false)
+    const keys = [
+      'vux_onboarded', 'vux_username', 'vux_vibe', 'vux_auth_mode',
+      'vux_local_session', 'vux_local_since', 'vux_supabase_token',
+      'vux_supabase_refresh', 'vux_supabase_expires_at',
+    ]
+    for (const key of keys) localStorage.removeItem(key)
     window.location.href = '/auth'
   }
 
-  const categories = [
-    { id: 'appearance', icon: '🎨', title: 'Appearance', desc: 'Theme, colors, fonts' },
-    { id: 'editor', icon: '💻', title: 'Editor', desc: 'Font, tab size, behavior' },
-    { id: 'ai', icon: '🤖', title: 'AI Behavior', desc: 'Suggestions, context, permissions' },
-    { id: 'projects', icon: '📁', title: 'Projects', desc: 'Location, defaults, AI rules' },
-    { id: 'terminal', icon: '⌨️', title: 'Terminal', desc: 'Shell, font, behavior' },
-    { id: 'account', icon: '👤', title: 'Account', desc: 'Profile, security, sessions' },
-  ]
+  const checkServices = async () => {
+    setChecking(true)
+    try {
+      const response = await fetch(apiUrl('/api/health'))
+      const data = await response.json().catch(() => ({}))
+      setHealth(response.ok ? data : { status: 'offline' })
+    } catch {
+      setHealth({ status: 'offline' })
+    } finally {
+      setChecking(false)
+    }
+  }
 
-  const themes = [
-    { id: 'obsidian', name: 'Obsidian', desc: 'Deep dark with orange accents' },
-    { id: 'cyber', name: 'Cyber', desc: 'Dark purple with AI energy' },
-    { id: 'aurora', name: 'Aurora', desc: 'Dark blue with cyan highlights' },
-    { id: 'light', name: 'Light', desc: 'Clean light theme' },
-    { id: 'dark', name: 'Dark', desc: 'Pure dark theme' },
-    { id: 'white', name: 'White', desc: 'Bright white theme' },
-    { id: 'pink', name: 'Pink', desc: 'Soft pink theme' },
-    { id: 'green', name: 'Green', desc: 'Nature green theme' },
-    { id: 'brown', name: 'Brown', desc: 'Earth brown theme' },
-    { id: 'lavender', name: 'Lavender', desc: 'Soft lavender theme' },
-  ]
+  useEffect(() => {
+    checkServices()
+  }, [])
 
-  const densities = ['Compact', 'Comfortable', 'Spacious']
+  const services = useMemo(() => {
+    const providers = health?.providers || {}
+    const chatOnline = Boolean(providers.gemini || providers.cloudflare || providers.groq)
+    const imageOnline = Boolean(providers.cloudflare)
+    return [
+      { id: 'chat', name: 'Chat service', desc: 'Conversations and code help', online: chatOnline },
+      { id: 'image', name: 'Image service', desc: 'Watermark-free image generation', online: imageOnline },
+      { id: 'object', name: '3D service', desc: 'Text and image to 3D models', online: Boolean(health?.status === 'ok') },
+      { id: 'storage', name: 'Local storage', desc: 'Chats and preferences on this device', online: true },
+    ]
+  }, [health])
 
   return (
-    <div className={`h-[100dvh] flex flex-col lg:flex-row overflow-hidden ${theme === 'light' ? 'theme-light' : theme === 'cyber' ? 'theme-cyber' : theme === 'aurora' ? 'theme-aurora' : theme === 'dark' ? 'theme-dark' : theme === 'white' ? 'theme-white' : theme === 'pink' ? 'theme-pink' : theme === 'green' ? 'theme-green' : theme === 'brown' ? 'theme-brown' : theme === 'lavender' ? 'theme-lavender' : ''}`}>
-      {/* Mobile Header */}
-      <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-forge-border bg-forge-surface/50 backdrop-blur-sm sticky top-0 z-10">
-        <div className="flex items-center gap-3">
-          <button className="w-8 h-8 rounded-lg bg-forge-surfaceLow border border-forge-border flex items-center justify-center">
-            ☰
-          </button>
-          <div>
-            <h1 className="text-lg font-display font-semibold">Settings</h1>
-            <p className="text-xs text-forge-textMuted">Customize your experience</p>
-          </div>
+    <div className="app-page">
+      <div className="section-head" style={{ marginBottom: 22 }}>
+        <div>
+          <span className="eyebrow"><Settings2 size={13} /> Workspace</span>
+          <h1 style={{ marginTop: 8, fontSize: 30, fontWeight: 650 }}>Settings</h1>
+          <p className="section-desc">Tune how VUX AI looks and behaves for you.</p>
         </div>
-        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-forge-primary to-forge-primaryHover flex items-center justify-center text-white font-bold text-sm">
-          {username.charAt(0).toUpperCase()}
-        </div>
-      </header>
-
-      {/* Settings Category Sidebar - Desktop */}
-      <aside className="hidden lg:flex w-64 flex-shrink-0 border-r border-forge-border p-4">
-        <div className="mb-6">
-          <h1 className="text-2xl font-display font-bold mb-1">SETTINGS</h1>
-          <p className="text-sm text-forge-textMuted">Customize your VUX AI experience</p>
-        </div>
-
-        <div className="space-y-1">
-          {categories.map((category) => (
-            <button
-              key={category.id}
-              onClick={() => setActiveCategory(category.id)}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${activeCategory === category.id ? 'bg-forge-primaryLight text-forge-primary border-l-2 border-forge-primary' : 'text-forge-textMuted hover:bg-forge-surfaceLow'}`}
-            >
-              <span className="text-xl">{category.icon}</span>
-              <div className="text-left">
-                <div className="font-medium text-sm">{category.title}</div>
-                <div className="text-xs text-forge-textDim">{category.desc}</div>
-              </div>
-            </button>
-          ))}
-        </div>
-      </aside>
-
-      {/* Mobile Category Selector */}
-      <div className="lg:hidden flex items-center gap-2 px-4 py-3 border-b border-forge-border bg-forge-surface">
-        <button onClick={() => setCategoryPanelOpen(!categoryPanelOpen)} className="flex items-center gap-2 px-3 py-2 bg-forge-surfaceLow border border-forge-border rounded-lg">
-          <span className="text-lg">{categories.find(c => c.id === activeCategory)?.icon}</span>
-          <span className="text-sm font-medium">{categories.find(c => c.id === activeCategory)?.title}</span>
-          <span>▼</span>
-        </button>
+        <span className="chip"><span className={`chip-dot ${health?.status === 'ok' ? '' : 'is-warn'}`} /> {health?.status === 'ok' ? 'Services online' : 'Checking services'}</span>
       </div>
 
-      {/* Mobile Category Panel */}
-      {categoryPanelOpen && (
-        <div className="lg:hidden absolute inset-0 z-50">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setCategoryPanelOpen(false)}></div>
-          <div className="absolute left-0 top-0 h-full w-64 bg-forge-surface border-r border-forge-border p-4 overflow-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-display font-semibold">Categories</h3>
-              <button onClick={() => setCategoryPanelOpen(false)} className="w-8 h-8 rounded-lg bg-forge-surfaceHigh flex items-center justify-center">✕</button>
-            </div>
-            <div className="space-y-1">
-              {categories.map((category) => (
-                <button key={category.id} onClick={() => { setActiveCategory(category.id); setCategoryPanelOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${activeCategory === category.id ? 'bg-forge-primaryLight text-forge-primary' : 'text-forge-textMuted hover:bg-forge-surfaceLow'}`}>
-                  <span className="text-xl">{category.icon}</span>
-                  <div className="text-left">
-                    <div className="font-medium text-sm">{category.title}</div>
-                    <div className="text-xs text-forge-textDim">{category.desc}</div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Main Settings Content */}
-      <main className="flex-1 p-4 lg:p-8 overflow-auto">
-        {activeCategory === 'appearance' && (
-          <div className="max-w-3xl">
-            <h2 className="text-xl font-display font-semibold mb-6">Appearance</h2>
-
-            {/* Theme Selection */}
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">Theme</h3>
-              <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-                {themes.map((t) => (
-                  <div key={t.id} onClick={() => setTheme(t.id)} className={`bg-forge-surface border rounded-xl p-4 cursor-pointer transition-all hover:transform hover:-translate-y-1 ${theme === t.id ? 'border-forge-primary ring-2 ring-forge-primary/20' : 'border-forge-border'}`}>
-                    <div className={`w-full h-20 rounded-lg mb-3 ${t.id === 'obsidian' ? 'bg-gradient-to-br from-forge-bg to-forge-surfaceHigh' : t.id === 'cyber' ? 'bg-gradient-to-br from-purple-900 to-indigo-900' : t.id === 'aurora' ? 'bg-gradient-to-br from-blue-900 to-cyan-900' : t.id === 'light' ? 'bg-gradient-to-br from-gray-100 to-gray-200' : t.id === 'dark' ? 'bg-gradient-to-br from-gray-900 to-black' : t.id === 'white' ? 'bg-gradient-to-br from-white to-gray-100' : t.id === 'pink' ? 'bg-gradient-to-br from-pink-900 to-pink-700' : t.id === 'green' ? 'bg-gradient-to-br from-green-900 to-green-700' : t.id === 'brown' ? 'bg-gradient-to-br from-brown-900 to-brown-700' : t.id === 'lavender' ? 'bg-gradient-to-br from-purple-900 to-purple-700' : 'bg-gradient-to-br from-gray-100 to-gray-200'}`}></div>
-                    <div className="font-medium text-sm">{t.name}</div>
-                    <div className="text-xs text-forge-textMuted">{t.desc}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Accent Color */}
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">Accent Color</h3>
-              <div className="flex gap-3">
-                {['#FF6A00', '#9B59B6', '#00D4FF', '#27AE60', '#E74C3C'].map((color, index) => (
-                  <button key={index} className={`w-10 h-10 rounded-full border-2 transition-all ${color === '#FF6A00' ? 'border-white ring-2 ring-forge-primary/50' : 'border-forge-border'}`} style={{ backgroundColor: color }} />
-                ))}
-              </div>
-            </div>
-
-            {/* UI Density */}
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">UI Density</h3>
-              <div className="flex gap-2">
-                {densities.map((d) => (
-                  <button key={d} onClick={() => setDensity(d.toLowerCase())} className={`px-4 py-2 rounded-lg transition-all ${density === d.toLowerCase() ? 'bg-forge-primary text-black font-medium' : 'bg-forge-surface border border-forge-border text-forge-textMuted hover:bg-forge-surfaceHigh'}`}>{d}</button>
-                ))}
-              </div>
-            </div>
-
-            {/* Animations */}
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">Animations</h3>
-              <div className="flex items-center justify-between bg-forge-surface border border-forge-border rounded-lg p-4">
-                <div>
-                  <div className="font-medium text-sm">Enable animations</div>
-                  <div className="text-xs text-forge-textMuted">Animate transitions and effects</div>
-                </div>
-                <button onClick={() => setAnimations(!animations)} className={`w-12 h-6 rounded-full transition-all ${animations ? 'bg-forge-primary' : 'bg-forge-surfaceHigh'}`}>
-                  <div className={`w-5 h-5 rounded-full bg-white transition-transform ${animations ? 'translate-x-6' : 'translate-x-1'}`} />
-                </button>
-              </div>
-            </div>
-
-            {/* Notifications */}
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">Notifications</h3>
-              <div className="flex items-center justify-between bg-forge-surface border border-forge-border rounded-lg p-4">
-                <div>
-                  <div className="font-medium text-sm">Enable notifications</div>
-                  <div className="text-xs text-forge-textMuted">Get updates and alerts</div>
-                </div>
-                <button onClick={() => setNotifications(!notifications)} className={`w-12 h-6 rounded-full transition-all ${notifications ? 'bg-forge-primary' : 'bg-forge-surfaceHigh'}`}>
-                  <div className={`w-5 h-5 rounded-full bg-white transition-transform ${notifications ? 'translate-x-6' : 'translate-x-1'}`} />
-                </button>
-              </div>
-            </div>
-
-            {/* Auto Save */}
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">Auto Save</h3>
-              <div className="flex items-center justify-between bg-forge-surface border border-forge-border rounded-lg p-4">
-                <div>
-                  <div className="font-medium text-sm">Auto save changes</div>
-                  <div className="text-xs text-forge-textMuted">Automatically save your work</div>
-                </div>
-                <button onClick={() => setAutoSave(!autoSave)} className={`w-12 h-6 rounded-full transition-all ${autoSave ? 'bg-forge-primary' : 'bg-forge-surfaceHigh'}`}>
-                  <div className={`w-5 h-5 rounded-full bg-white transition-transform ${autoSave ? 'translate-x-6' : 'translate-x-1'}`} />
-                </button>
-              </div>
-            </div>
-
-            {/* Font Size */}
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">Font Size</h3>
-              <div className="flex items-center gap-4">
-                <input type="range" min="12" max="20" value={fontSize} onChange={(e) => setFontSize(parseInt(e.target.value))} className="flex-1" />
-                <span className="text-sm font-medium w-8">{fontSize}px</span>
-              </div>
-            </div>
-
-            {/* Quick Actions */}
-            <div className="flex gap-3">
-              <button onClick={() => { setTheme('obsidian'); setDensity('comfortable'); setAnimations(true); setNotifications(true); setAutoSave(true); setFontSize(14); }} className="px-4 py-2 bg-forge-surface border border-forge-border rounded-lg text-sm hover:bg-forge-surfaceHigh transition-all">
-                Reset All Settings
+      <div className="settings-layout" style={{ maxWidth: 1000 }}>
+        <nav className="settings-nav" aria-label="Settings sections">
+          {SECTIONS.map((section) => {
+            const Icon = section.icon
+            return (
+              <button
+                key={section.id}
+                type="button"
+                className={`settings-tab ${activeSection === section.id ? 'is-active' : ''}`}
+                onClick={() => setActiveSection(section.id)}
+                aria-current={activeSection === section.id ? 'page' : undefined}
+              >
+                <Icon aria-hidden="true" /> {section.label}
               </button>
-              <button onClick={() => alert('Settings exported successfully!')} className="px-4 py-2 bg-forge-surface border border-forge-border rounded-lg text-sm hover:bg-forge-surfaceHigh transition-all">
-                Export Settings
-              </button>
-            </div>
-          </div>
-        )}
+            )
+          })}
+        </nav>
 
-        {activeCategory === 'editor' && (
-          <div className="max-w-3xl">
-            <h2 className="text-xl font-display font-semibold mb-6">Editor Settings</h2>
+        <div className="settings-stack">
+          {activeSection === 'general' && (
+            <>
+              <section className="panel settings-card">
+                <h2>Profile</h2>
+                <p>The identity used for this preview workspace.</p>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 18 }}>
+                  <span className="sb-avatar" style={{ width: 52, height: 52, fontSize: 20 }}>{String(username || 'V').charAt(0).toUpperCase()}</span>
+                  <div>
+                    <div style={{ fontSize: 16, fontWeight: 600 }}>{username || 'Developer'}</div>
+                    <div style={{ fontSize: 12, color: 'var(--vx-muted)', marginTop: 2 }}>Preview access · username only</div>
+                  </div>
+                  <span className="chip" style={{ marginLeft: 'auto' }}><Check size={12} style={{ color: 'var(--vx-success)' }} /> Active</span>
+                </div>
+              </section>
 
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">Font Family</h3>
-              <div className="grid grid-cols-2 gap-4">
-                {['Inter', 'JetBrains Mono', 'Fira Code', 'Roboto Mono'].map((font) => (
-                  <button key={font} className="px-4 py-3 bg-forge-surface border border-forge-border rounded-lg text-sm hover:bg-forge-surfaceHigh transition-all">{font}</button>
+              <section className="panel settings-card">
+                <h2>Workspace</h2>
+                <p>Everyday preferences for this browser.</p>
+                <Row title="Notifications" desc="Show the in-app notification dot in the top bar.">
+                  <Toggle checked={prefs.notifications} onChange={(value) => setPref('notifications', value)} label="Notifications" />
+                </Row>
+                <Row title="Auto-save" desc="Keep chat threads and preferences saved on this device.">
+                  <Toggle checked={prefs.autoSave} onChange={(value) => setPref('autoSave', value)} label="Auto-save" />
+                </Row>
+                <Row title="Open at" desc="Where the workspace starts after sign-in.">
+                  <select
+                    className="field"
+                    style={{ width: 180 }}
+                    defaultValue={localStorage.getItem('vux_start_page') || 'home'}
+                    onChange={(event) => localStorage.setItem('vux_start_page', event.target.value)}
+                    aria-label="Start page"
+                  >
+                    <option value="home">Home</option>
+                    <option value="chat">Chat</option>
+                    <option value="studio">Studio</option>
+                    <option value="image">Image Generation</option>
+                  </select>
+                </Row>
+              </section>
+
+              <section className="panel settings-card">
+                <h2>Defaults</h2>
+                <p>Starting values for new work.</p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14, marginTop: 16 }}>
+                  <div>
+                    <label className="field-label" htmlFor="default-aspect">Image aspect ratio</label>
+                    <select
+                      id="default-aspect"
+                      className="field"
+                      value={prefs.defaultAspect}
+                      onChange={(event) => setPref('defaultAspect', event.target.value)}
+                    >
+                      {['1:1', '16:9', '9:16', '4:3', '3:2', '21:9'].map((ratio) => (
+                        <option key={ratio} value={ratio}>{ratio}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="field-label" htmlFor="default-quality">Image quality</label>
+                    <select
+                      id="default-quality"
+                      className="field"
+                      value={prefs.defaultQuality}
+                      onChange={(event) => setPref('defaultQuality', event.target.value)}
+                    >
+                      {['fast', 'standard', 'high', 'ultra'].map((quality) => (
+                        <option key={quality} value={quality}>{quality}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </section>
+            </>
+          )}
+
+          {activeSection === 'appearance' && (
+            <>
+              <section className="panel settings-card">
+                <h2>Theme</h2>
+                <p>VUX AI is built dark-first, with a light theme for daylight work.</p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12, marginTop: 16 }}>
+                  {[
+                    { id: 'dark', title: 'Dark', desc: 'Deep navy with cyan and violet accents.' },
+                    { id: 'light', title: 'Light', desc: 'Soft daylight surfaces with the same accents.' },
+                  ].map((option) => {
+                    const active = theme === option.id
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => { if (!active) onToggleTheme?.() }}
+                        style={{
+                          padding: 14,
+                          borderRadius: 12,
+                          border: `1px solid ${active ? 'var(--vx-cyan-line)' : 'var(--vx-border)'}`,
+                          background: active ? 'var(--vx-cyan-soft)' : 'var(--vx-card-2)',
+                          color: 'var(--vx-text)',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                        }}
+                        aria-pressed={active}
+                      >
+                        <span style={{ display: 'block', height: 58, borderRadius: 8, marginBottom: 10, border: '1px solid var(--vx-border)', background: option.id === 'dark' ? 'linear-gradient(135deg, #0e1728, #16243a)' : 'linear-gradient(135deg, #ffffff, #e8eef7)' }} />
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5, fontWeight: 600 }}>
+                          {option.title} {active && <Check size={14} style={{ color: 'var(--vx-cyan)' }} />}
+                        </span>
+                        <span style={{ display: 'block', marginTop: 3, fontSize: 11.5, color: 'var(--vx-muted)' }}>{option.desc}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </section>
+
+              <section className="panel settings-card">
+                <h2>Layout</h2>
+                <p>Adjust spacing without changing any content.</p>
+                <Row title="Compact spacing" desc="Tighter padding for smaller screens and dense work.">
+                  <Toggle checked={prefs.compact} onChange={(value) => setPref('compact', value)} label="Compact spacing" />
+                </Row>
+                <Row title="Animations" desc="Entrance and hover motion across the workspace.">
+                  <Toggle checked={prefs.animations} onChange={(value) => setPref('animations', value)} label="Animations" />
+                </Row>
+              </section>
+            </>
+          )}
+
+          {activeSection === 'models' && (
+            <>
+              <section className="panel settings-card">
+                <h2>VUX AI</h2>
+                <p>One assistant for chat, code, images, and 3D. You never need to pick a provider.</p>
+                <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 14, borderRadius: 10, border: '1px solid var(--vx-cyan-line)', background: 'var(--vx-cyan-soft)' }}>
+                    <span className="tool-icon" style={{ width: 36, height: 36, marginBottom: 0 }}><Bot size={18} /></span>
+                    <div>
+                      <div style={{ fontSize: 13.5, fontWeight: 600 }}>VUX AI Assistant</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--vx-muted)' }}>Default for chat and code</div>
+                    </div>
+                    <span className="chip" style={{ marginLeft: 'auto' }}><span className="chip-dot" /> Active</span>
+                  </div>
+                  <div style={{ padding: 14, borderRadius: 10, border: '1px solid var(--vx-border)', background: 'var(--vx-card-2)', fontSize: 12.5, lineHeight: 1.6, color: 'var(--vx-text-2)' }}>
+                    Answers are routed automatically to keep the workspace fast. If one engine is busy, VUX AI tries another without interrupting your work.
+                  </div>
+                </div>
+              </section>
+
+              <section className="panel settings-card">
+                <h2>Capabilities</h2>
+                <p>Choose which tools the assistant may use.</p>
+                <Row title="Web search" desc="Look up current information when a question needs it.">
+                  <Toggle checked={prefs.webSearch} onChange={(value) => setPref('webSearch', value)} label="Web search" />
+                </Row>
+                <Row title="Memory" desc="Remember facts you explicitly ask VUX AI to keep.">
+                  <Toggle checked={prefs.memory} onChange={(value) => setPref('memory', value)} label="Memory" />
+                </Row>
+                <Row title="Image tool in chat" desc="Let chat create an image when you ask for one.">
+                  <Toggle checked={prefs.imageTool} onChange={(value) => setPref('imageTool', value)} label="Image tool in chat" />
+                </Row>
+              </section>
+            </>
+          )}
+
+          {activeSection === 'integrations' && (
+            <>
+              <section className="panel settings-card">
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+                  <div>
+                    <h2>Services</h2>
+                    <p>Live status for the APIs this workspace uses.</p>
+                  </div>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={checkServices} disabled={checking}>
+                    <RefreshCw size={14} style={checking ? { animation: 'vx-spin 0.8s linear infinite' } : undefined} /> {checking ? 'Checking…' : 'Check services'}
+                  </button>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
+                  {services.map((service) => (
+                    <div key={service.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 13, borderRadius: 10, border: '1px solid var(--vx-border)', background: 'var(--vx-card-2)' }}>
+                      <span style={{ display: 'grid', placeItems: 'center', width: 32, height: 32, borderRadius: 8, border: '1px solid var(--vx-border)', background: 'var(--vx-card)', color: service.online ? 'var(--vx-success)' : 'var(--vx-warning)' }}>
+                        {service.online ? <Check size={15} /> : <Plug size={15} />}
+                      </span>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 13, fontWeight: 500 }}>{service.name}</div>
+                        <div style={{ fontSize: 11.5, color: 'var(--vx-muted)' }}>{service.desc}</div>
+                      </div>
+                      <span style={{ marginLeft: 'auto', fontSize: 11, fontWeight: 600, color: service.online ? 'var(--vx-success)' : 'var(--vx-warning)' }}>
+                        {service.online ? 'Online' : 'Limited'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <p className="field-help" style={{ marginTop: 10 }}>
+                  Status is read from the workspace API. A limited service simply means a fallback will handle the request.
+                </p>
+              </section>
+
+              <section className="panel settings-card">
+                <h2>Data</h2>
+                <p>During the preview, chats and settings stay in this browser.</p>
+                <Row title="Clear chat history" desc="Remove saved threads from this device.">
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => {
+                      localStorage.removeItem('vux_chat_history')
+                      localStorage.removeItem('vux_chat_sessions')
+                      setHealth((value) => ({ ...(value || {}), cleared: Date.now() }))
+                    }}
+                  >
+                    Clear history
+                  </button>
+                </Row>
+                <Row title="Reset preferences" desc="Return appearance and workspace options to defaults.">
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setPrefs(DEFAULT_PREFS)}>
+                    Reset
+                  </button>
+                </Row>
+              </section>
+            </>
+          )}
+
+          {activeSection === 'shortcuts' && (
+            <section className="panel settings-card">
+              <h2>Keyboard shortcuts</h2>
+              <p>These work across the workspace today.</p>
+              <div style={{ marginTop: 14 }}>
+                {SHORTCUTS.map((shortcut) => (
+                  <div key={shortcut.action} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, padding: '12px 0', borderBottom: '1px solid var(--vx-border-soft)' }}>
+                    <span style={{ fontSize: 13, color: 'var(--vx-text-2)' }}>{shortcut.action}</span>
+                    <span style={{ display: 'flex', gap: 4 }}>
+                      {shortcut.keys.map((key) => (
+                        <kbd key={key} style={{ minWidth: 26, padding: '4px 7px', textAlign: 'center', border: '1px solid var(--vx-border)', borderBottomWidth: 2, borderRadius: 6, background: 'var(--vx-card-2)', fontSize: 10.5, fontWeight: 600, color: 'var(--vx-text-2)' }}>{key}</kbd>
+                      ))}
+                    </span>
+                  </div>
                 ))}
               </div>
-            </div>
+            </section>
+          )}
 
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">Tab Size</h3>
-              <div className="flex gap-2">
-                {[2, 4, 8].map((size) => (
-                  <button key={size} className="px-4 py-2 bg-forge-surface border border-forge-border rounded-lg text-sm hover:bg-forge-surfaceHigh transition-all">{size} spaces</button>
-                ))}
-              </div>
-            </div>
-
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">Editor Behavior</h3>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between bg-forge-surface border border-forge-border rounded-lg p-4">
+          {activeSection === 'account' && (
+            <>
+              <section className="panel settings-card">
+                <h2>Account</h2>
+                <p>Preview access uses a username only. Email sign-in returns after the preview.</p>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 16 }}>
+                  <span className="sb-avatar" style={{ width: 56, height: 56, fontSize: 22 }}>{String(username || 'V').charAt(0).toUpperCase()}</span>
                   <div>
-                    <div className="font-medium text-sm">Word Wrap</div>
-                    <div className="text-xs text-forge-textMuted">Wrap long lines</div>
-                  </div>
-                  <button className="w-12 h-6 rounded-full bg-forge-primary transition-all"><div className="w-5 h-5 rounded-full bg-white transition-transform translate-x-6" /></button>
-                </div>
-                <div className="flex items-center justify-between bg-forge-surface border border-forge-border rounded-lg p-4">
-                  <div>
-                    <div className="font-medium text-sm">Line Numbers</div>
-                    <div className="text-xs text-forge-textMuted">Show line numbers</div>
-                  </div>
-                  <button className="w-12 h-6 rounded-full bg-forge-primary transition-all"><div className="w-5 h-5 rounded-full bg-white transition-transform translate-x-6" /></button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {activeCategory === 'ai' && (
-          <div className="max-w-3xl">
-            <h2 className="text-xl font-display font-semibold mb-6">AI Behavior Settings</h2>
-
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">Response Style</h3>
-              <div className="grid grid-cols-2 gap-4">
-                {['Concise', 'Detailed', 'Creative', 'Technical'].map((style) => (
-                  <button key={style} className="px-4 py-3 bg-forge-surface border border-forge-border rounded-lg text-sm hover:bg-forge-surfaceHigh transition-all">{style}</button>
-                ))}
-              </div>
-            </div>
-
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">AI Features</h3>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between bg-forge-surface border border-forge-border rounded-lg p-4">
-                  <div>
-                    <div className="font-medium text-sm">Code Suggestions</div>
-                    <div className="text-xs text-forge-textMuted">Get intelligent code completions</div>
-                  </div>
-                  <button className="w-12 h-6 rounded-full bg-forge-primary transition-all"><div className="w-5 h-5 rounded-full bg-white transition-transform translate-x-6" /></button>
-                </div>
-                <div className="flex items-center justify-between bg-forge-surface border border-forge-border rounded-lg p-4">
-                  <div>
-                    <div className="font-medium text-sm">Error Detection</div>
-                    <div className="text-xs text-forge-textMuted">Automatically detect and fix errors</div>
-                  </div>
-                  <button className="w-12 h-6 rounded-full bg-forge-primary transition-all"><div className="w-5 h-5 rounded-full bg-white transition-transform translate-x-6" /></button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {activeCategory === 'projects' && (
-          <div className="max-w-3xl">
-            <h2 className="text-xl font-display font-semibold mb-6">Project Settings</h2>
-
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">Default Project Location</h3>
-              <div className="flex gap-2">
-                <input type="text" value="C:/Users/Projects" className="flex-1 bg-forge-surfaceLow border border-forge-border rounded-lg px-4 py-2 text-sm" readOnly />
-                <button className="px-4 py-2 bg-forge-primary text-black rounded-lg text-sm">Browse</button>
-              </div>
-            </div>
-
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">Project Templates</h3>
-              <div className="grid grid-cols-2 gap-4">
-                {['React', 'Python', 'Node.js', 'TypeScript'].map((template) => (
-                  <button key={template} className="px-4 py-3 bg-forge-surface border border-forge-border rounded-lg text-sm hover:bg-forge-surfaceHigh transition-all">{template}</button>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {activeCategory === 'terminal' && (
-          <div className="max-w-3xl">
-            <h2 className="text-xl font-display font-semibold mb-6">Terminal Settings</h2>
-
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">Shell</h3>
-              <div className="grid grid-cols-2 gap-4">
-                {['PowerShell', 'CMD', 'Git Bash', 'WSL'].map((shell) => (
-                  <button key={shell} className="px-4 py-3 bg-forge-surface border border-forge-border rounded-lg text-sm hover:bg-forge-surfaceHigh transition-all">{shell}</button>
-                ))}
-              </div>
-            </div>
-
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">Terminal Behavior</h3>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between bg-forge-surface border border-forge-border rounded-lg p-4">
-                  <div>
-                    <div className="font-medium text-sm">Auto-scroll</div>
-                    <div className="text-xs text-forge-textMuted">Scroll to bottom on output</div>
-                  </div>
-                  <button className="w-12 h-6 rounded-full bg-forge-primary transition-all"><div className="w-5 h-5 rounded-full bg-white transition-transform translate-x-6" /></button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {activeCategory === 'account' && (
-          <div className="max-w-3xl">
-            <h2 className="text-xl font-display font-semibold mb-6">Account Settings</h2>
-
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">Profile</h3>
-              <div className="bg-forge-surface border border-forge-border rounded-xl p-6">
-                <div className="flex items-center gap-4 mb-4">
-                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-forge-primary to-forge-ai flex items-center justify-center text-white font-bold text-2xl">{username.charAt(0).toUpperCase()}</div>
-                  <div>
-                    <div className="font-semibold text-lg">{username}</div>
-                    <div className="text-sm text-forge-textMuted">Developer</div>
+                    <div style={{ fontSize: 16, fontWeight: 600 }}>{username || 'Developer'}</div>
+                    <div style={{ fontSize: 12, color: 'var(--vx-muted)', marginTop: 2 }}>Local preview session</div>
                   </div>
                 </div>
-                <button className="px-4 py-2 bg-forge-surfaceLow border border-forge-border rounded-lg text-sm hover:bg-forge-surfaceHigh transition-all">Edit Profile</button>
-              </div>
-            </div>
+                <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
+                  <span className="chip"><ShieldCheck size={12} style={{ color: 'var(--vx-success)' }} /> Stored on this device</span>
+                  <span className="chip"><Check size={12} style={{ color: 'var(--vx-success)' }} /> No password needed</span>
+                </div>
+              </section>
 
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">Security</h3>
-              <div className="space-y-3">
-                <button className="w-full px-4 py-3 bg-forge-surface border border-forge-border rounded-lg text-sm hover:bg-forge-surfaceHigh transition-all text-left">Change Password</button>
-                <button className="w-full px-4 py-3 bg-forge-surface border border-forge-border rounded-lg text-sm hover:bg-forge-surfaceHigh transition-all text-left">Two-Factor Authentication</button>
-                <button className="w-full px-4 py-3 bg-forge-surface border border-forge-border rounded-lg text-sm hover:bg-forge-surfaceHigh transition-all text-left">Active Sessions</button>
-              </div>
-            </div>
+              <section className="panel settings-card">
+                <h2>Session</h2>
+                <p>Signing out clears the preview session and local workspace keys.</p>
+                <Row title="Log out" desc="You will return to the username screen.">
+                  <button type="button" className="btn btn-outline btn-sm" onClick={handleLogout} style={{ color: 'var(--vx-error)', borderColor: 'rgba(255,101,122,0.35)' }}>
+                    <LogOut size={14} /> Log out
+                  </button>
+                </Row>
+              </section>
 
-            <div className="mb-8">
-              <h3 className="font-medium mb-4">Session</h3>
-              <div className="bg-forge-surface border border-forge-border rounded-xl p-6">
-                <p className="text-sm text-forge-textMuted">Your account stays logged in until you clear browser data or log out manually.</p>
-                <button onClick={handleLogout} className="w-full px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 hover:bg-red-500/20 transition-all text-left text-sm">
-                  🚪 Log Out
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </main>
-
-      {/* Preview Panel - Desktop */}
-      <aside className="hidden lg:block w-80 flex-shrink-0 border-l border-forge-border p-4">
-        <h3 className="font-display font-semibold mb-4">PREVIEW</h3>
-
-        <div className="bg-forge-surface border border-forge-border rounded-xl overflow-hidden mb-4">
-          <div className="h-40 bg-gradient-to-br from-forge-bg to-forge-surfaceHigh flex items-center justify-center">
-            <div className="text-center">
-              <div className="w-16 h-16 mx-auto mb-2 rounded-lg bg-forge-primary/20 flex items-center justify-center"><span className="text-3xl">⚡</span></div>
-              <div className="text-sm font-medium">VUX AI</div>
-            </div>
-          </div>
-          <div className="p-4">
-            <div className="text-sm font-medium mb-1">{themes.find(t => t.id === theme)?.name}</div>
-            <div className="text-xs text-forge-textMuted mb-3">{themes.find(t => t.id === theme)?.desc}</div>
-            <button className="w-full px-4 py-2 bg-forge-surfaceLow border border-forge-border rounded-lg text-sm hover:bg-forge-surfaceHigh transition-all">Preview in Studio</button>
-          </div>
+              <section className="panel settings-card">
+                <h2>About</h2>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12, fontSize: 12.5 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: 'var(--vx-muted)' }}>Product</span><span>VUX AI Studio</span></div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: 'var(--vx-muted)' }}>Edition</span><span>Preview</span></div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: 'var(--vx-muted)' }}>Support</span><span>Help center</span></div>
+                </div>
+              </section>
+            </>
+          )}
         </div>
-
-        <div className="bg-forge-surface border border-forge-border rounded-xl p-4">
-          <h4 className="font-medium text-sm mb-3">ABOUT VUX AI</h4>
-          <div className="space-y-2 text-xs">
-            <div className="flex justify-between"><span className="text-forge-textMuted">Version</span><span>2.4.0</span></div>
-            <div className="flex justify-between"><span className="text-forge-textMuted">Build</span><span>2024.08.27</span></div>
-            <div className="flex justify-between"><span className="text-forge-textMuted">Engine</span><span>VUX AI</span></div>
-            <div className="flex justify-between"><span className="text-forge-textMuted">License</span><span>MIT</span></div>
-          </div>
-          <button className="w-full mt-4 px-4 py-2 bg-forge-surfaceLow border border-forge-border rounded-lg text-sm hover:bg-forge-surfaceHigh transition-all">Check for Updates</button>
-        </div>
-
-        <div className="mt-4 bg-gradient-to-r from-forge-primary/20 to-forge-ai/20 border border-forge-primary/30 rounded-xl p-4">
-          <div className="flex items-center gap-2 mb-2"><span className="text-forge-primary">✓</span><span className="text-sm font-medium">Settings synced</span></div>
-          <p className="text-xs text-forge-textMuted">Changes are saved automatically and synced across your devices.</p>
-        </div>
-      </aside>
+      </div>
     </div>
   )
 }

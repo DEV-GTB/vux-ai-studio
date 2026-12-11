@@ -1,10 +1,28 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
+import {
+  ArrowUp,
+  Brain,
+  Check,
+  Clock3,
+  Code2,
+  Image as ImageIcon,
+  MessageCircle,
+  Mic,
+  Paperclip,
+  Plus,
+  Search,
+  Sparkles,
+  Square,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { apiUrl } from '../lib/api.js'
 import { loadChatHistory, saveChatHistory, clearChatHistory } from '../lib/chatStorage.js'
 
 // Browser Speech Recognition (STT) - uses built-in Web Speech API (Chrome)
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
-const speechSynthesis = window.speechSynthesis
+
+const SESSIONS_KEY = 'vux_chat_sessions'
 
 const codeTokenPattern = /(\/\*[^]*?\*\/|\/\/[^\n]*|#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b(?:const|let|var|function|return|if|else|for|while|class|import|from|export|async|await|new|true|false|null|undefined|def|print|None|True|False|public|static|void|int|string|boolean)\b|\b\d+(?:\.\d+)?\b)/g
 
@@ -23,10 +41,10 @@ function renderCode(code) {
 function renderInline(text, keyPrefix) {
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, index) => {
     if (part.startsWith('**') && part.endsWith('**')) {
-      return <strong className="font-semibold text-forge-primary" key={`${keyPrefix}-${index}`}>{part.slice(2, -2)}</strong>
+      return <strong key={`${keyPrefix}-${index}`}>{part.slice(2, -2)}</strong>
     }
     if (part.startsWith('`') && part.endsWith('`')) {
-      return <code className="rounded bg-black/30 px-1.5 py-0.5 font-mono text-xs text-emerald-200" key={`${keyPrefix}-${index}`}>{part.slice(1, -1)}</code>
+      return <code key={`${keyPrefix}-${index}`}>{part.slice(1, -1)}</code>
     }
     return part
   })
@@ -36,7 +54,15 @@ function renderMessage(content) {
   if (Array.isArray(content)) {
     return content.map((part, index) => {
       if (part?.type === 'image_url' && typeof part.image_url?.url === 'string') {
-        return <img key={`image-${index}`} src={part.image_url.url} alt="Generated image" className="image-reveal my-2 max-h-72 max-w-full rounded-lg border border-forge-border object-contain" />
+        return (
+          <img
+            key={`image-${index}`}
+            src={part.image_url.url}
+            alt="Generated image"
+            loading="lazy"
+            className="image-reveal my-2 max-h-72 max-w-full rounded-lg border border-forge-border object-contain"
+          />
+        )
       }
       if (part?.type === 'text') return <span key={`part-${index}`}>{renderMessage(part.text)}</span>
       return null
@@ -50,18 +76,23 @@ function renderMessage(content) {
     const language = part.slice(3, firstNewline).trim() || 'code'
     const code = part.slice(firstNewline + 1, -3).replace(/\n$/, '')
     return (
-      <div className="my-3 overflow-hidden rounded-lg border border-forge-border bg-[#080e13]" key={`code-${index}`}>
-        <div className="border-b border-forge-border px-3 py-2 font-mono text-xs text-forge-textMuted">{language}</div>
-        <pre className="max-w-full overflow-x-auto p-3 font-mono text-xs leading-6"><code>{renderCode(code)}</code></pre>
+      <div className="chat-code" key={`code-${index}`}>
+        <div className="chat-code-head">{language}</div>
+        <pre><code>{renderCode(code)}</code></pre>
       </div>
     )
   })
 }
 
-const WELCOME_MESSAGE = 'Hello! I\'m VUX AI. Your intelligent coding companion. How can I help you build amazing software today?'
+const WELCOME_MESSAGE = "Hello! I'm VUX AI. Your intelligent coding companion. How can I help you build amazing software today?"
 
-// Signed-in users get their chat thread restored from browser storage so a
-// refresh or accidental reload does not drop the conversation.
+const SUGGESTIONS = [
+  { icon: Code2, title: 'Explain code', text: 'Explain what this code does and how I can improve it:\n\n' },
+  { icon: Sparkles, title: 'Plan a project', text: 'Help me plan a small web app. Start with the core features, file structure, and a step-by-step build order.' },
+  { icon: ImageIcon, title: 'Create an image', text: 'Create an image of a calm, futuristic AI studio at night with cyan lighting.' },
+  { icon: MessageCircle, title: 'Write a README', text: 'Write a clear README for a project called VUX AI Studio.' },
+]
+
 function readStoredMessages() {
   try {
     if (window.localStorage.getItem('vux_onboarded') !== 'true') return null
@@ -71,58 +102,88 @@ function readStoredMessages() {
   }
 }
 
-const contextFiles = [
-  { name: 'main.py', size: '2.4KB' },
-  { name: 'auth.py', size: '1.8KB' },
-  { name: 'database.py', size: '3.2KB' },
-  { name: 'routes.py', size: '4.1KB' },
-]
+function readSessions() {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(SESSIONS_KEY) || '[]')
+    if (!Array.isArray(parsed)) return []
+    return parsed
+      .filter((session) => session && Array.isArray(session.messages))
+      .slice(0, 12)
+  } catch {
+    return []
+  }
+}
 
-// The memory menu shows what VUX AI was asked to remember. It sits in the chat
-// header, so the count is always visible without opening anything.
+function persistSessions(sessions) {
+  try {
+    window.localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions.slice(0, 12)))
+  } catch {
+    /* storage may be unavailable; history simply will not persist */
+  }
+}
+
+function chatTitle(messages) {
+  const first = messages.find((message) => message.role === 'user')
+  if (!first) return 'New conversation'
+  const text = Array.isArray(first.content)
+    ? first.content.filter((part) => part?.type === 'text').map((part) => part.text).join(' ')
+    : String(first.content)
+  return text.replace(/\s+/g, ' ').trim().slice(0, 46) || 'New conversation'
+}
+
+function timeAgo(value) {
+  const date = new Date(value).getTime()
+  if (!date) return 'Earlier'
+  const diff = Math.max(0, Date.now() - date)
+  const minutes = Math.round(diff / 60_000)
+  if (minutes < 1) return 'Just now'
+  if (minutes < 60) return `${minutes}m ago`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `${hours}h ago`
+  const days = Math.round(hours / 24)
+  return `${days}d ago`
+}
+
 function MemoryMenu({ memories, onForget }) {
   const [open, setOpen] = useState(false)
 
   return (
     <div className="relative">
       <button
+        type="button"
         onClick={() => setOpen((current) => !current)}
         className={`memory-chip ${memories.length ? 'memory-chip-active' : ''}`}
-        title="What Vux was asked to remember"
+        title="What VUX AI was asked to remember"
         aria-expanded={open}
       >
-        <span aria-hidden="true">🧠</span>
+        <Brain size={14} aria-hidden="true" />
         <span>{memories.length}</span>
+        <span className="sr-only">remembered items</span>
       </button>
       {open && (
         <div className="memory-popover">
-          <div className="flex items-center justify-between mb-2">
-            <h4 className="text-sm font-semibold">Remembered</h4>
-            <button
-              onClick={() => setOpen(false)}
-              className="w-6 h-6 rounded-md text-forge-textMuted hover:text-forge-text hover:bg-forge-surfaceHigh transition-colors"
-              aria-label="Close memory list"
-            >✕</button>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
+            <h4 style={{ fontSize: 13, fontWeight: 600 }}>Remembered</h4>
+            <button type="button" onClick={() => setOpen(false)} aria-label="Close memory list" className="chat-input-btn" style={{ width: 26, height: 26 }}>
+              <X size={14} />
+            </button>
           </div>
           {memories.length ? (
             <>
-              <ul className="space-y-1 max-h-56 overflow-y-auto pr-1">
+              <ul style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 220, overflowY: 'auto' }}>
                 {memories.map((memory) => (
-                  <li key={memory.id} className="text-xs text-forge-textMuted rounded-md px-2 py-1 bg-forge-surfaceLow">
+                  <li key={memory.id} style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--vx-text-2)', padding: '6px 8px', borderRadius: 7, background: 'var(--vx-card-2)' }}>
                     {memory.text}
                   </li>
                 ))}
               </ul>
-              <button
-                onClick={onForget}
-                className="mt-2 w-full px-3 py-1.5 text-xs rounded-lg bg-forge-surfaceLow border border-forge-border hover:bg-forge-surfaceHigh transition-colors"
-              >
+              <button type="button" onClick={onForget} className="btn btn-outline btn-sm btn-block" style={{ marginTop: 10 }}>
                 Forget everything
               </button>
             </>
           ) : (
-            <p className="text-xs text-forge-textDim">
-              Nothing yet. Say “remember these words: …” and Vux will keep them.
+            <p style={{ fontSize: 12, lineHeight: 1.55, color: 'var(--vx-muted)' }}>
+              Nothing yet. Say “remember these words: …” and VUX AI will keep them.
             </p>
           )}
         </div>
@@ -131,32 +192,110 @@ function MemoryMenu({ memories, onForget }) {
   )
 }
 
-const aiCapabilities = [
-  { icon: '💻', title: 'Code Generation', desc: 'Generate and modify code' },
-  { icon: '🔍', title: 'Code Analysis', desc: 'Understand and explain code' },
-  { icon: '📝', title: 'Documentation', desc: 'Generate docs and comments' },
-  { icon: '🔧', title: 'Refactoring', desc: 'Improve code quality' },
-  { icon: '🧪', title: 'Testing', desc: 'Write and optimize tests' },
-]
+function HistoryPanel({
+  sessions,
+  currentTitle,
+  query,
+  onQuery,
+  onNew,
+  onOpen,
+  onDelete,
+  active,
+}) {
+  const filtered = query.trim()
+    ? sessions.filter((session) => session.title.toLowerCase().includes(query.trim().toLowerCase()))
+    : sessions
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+      <div className="sb-brand" style={{ minHeight: 40, marginBottom: 14, padding: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+          <span className="sb-brand-mark" style={{ width: 32, height: 32, borderRadius: 9 }}>
+            <img src="/vux-logo.png" alt="" />
+          </span>
+          <span style={{ fontSize: 14, fontWeight: 600 }}>Chat history</span>
+        </div>
+      </div>
+
+      <button type="button" className="btn btn-primary" onClick={onNew} style={{ height: 40 }}>
+        <Plus size={16} /> New chat
+      </button>
+
+      <div className="chat-search">
+        <Search aria-hidden="true" />
+        <input
+          value={query}
+          onChange={(event) => onQuery(event.target.value)}
+          placeholder="Search conversations"
+          aria-label="Search conversations"
+        />
+      </div>
+
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <button
+          type="button"
+          className={`chat-convo ${active ? 'is-active' : ''}`}
+          onClick={() => onOpen('current')}
+        >
+          <MessageCircle aria-hidden="true" />
+          <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>{currentTitle}</span>
+          <span className="chip" style={{ padding: '1px 6px', fontSize: 9, border: 0, background: 'var(--vx-cyan-soft)', color: 'var(--vx-cyan)' }}>Now</span>
+        </button>
+
+        {filtered.map((session) => (
+          <div key={session.id} style={{ position: 'relative' }}>
+            <button
+              type="button"
+              className="chat-convo"
+              onClick={() => onOpen(session.id)}
+              style={{ width: '100%', paddingRight: 30 }}
+            >
+              <Clock3 aria-hidden="true" />
+              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{session.title}</span>
+            </button>
+            <button
+              type="button"
+              onClick={(event) => { event.stopPropagation(); onDelete(session.id) }}
+              className="chat-convo-delete"
+              aria-label={`Delete conversation ${session.title}`}
+            >
+              <Trash2 size={13} />
+            </button>
+          </div>
+        ))}
+
+        {!filtered.length && (
+          <p style={{ padding: '14px 10px', fontSize: 11.5, lineHeight: 1.5, color: 'var(--vx-muted)' }}>
+            {sessions.length ? 'No conversations match that search.' : 'Past conversations will appear here when you start a new chat.'}
+          </p>
+        )}
+      </div>
+
+      <div style={{ paddingTop: 10, borderTop: '1px solid var(--vx-border)', display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--vx-muted)' }}>
+        <Check size={12} style={{ color: 'var(--vx-success)' }} /> Saved on this device
+      </div>
+    </div>
+  )
+}
 
 export function Chat({ setCurrentPage: _setCurrentPage, username }) {
   const [messages, setMessages] = useState(() => readStoredMessages() || [{ role: 'assistant', content: WELCOME_MESSAGE }])
   const [input, setInput] = useState('')
   const [isTyping, setIsTyping] = useState(false)
   const [isListening, setIsListening] = useState(false)
-  const [isSpeaking, setIsSpeaking] = useState(false)
-  const [isGeneratingMusic, setIsGeneratingMusic] = useState(false)
-  const recognitionRef = useRef(null)
-  const [selectedContext, _setSelectedContext] = useState('general')
-  const [contextPanelOpen, setContextPanelOpen] = useState(false)
-  const [streamingMessage, setStreamingMessage] = useState('')
   const [isStreaming, setIsStreaming] = useState(false)
+  const [streamingMessage, setStreamingMessage] = useState('')
   const [attachedFileList, setAttachedFileList] = useState([])
   const [isNearBottom, setIsNearBottom] = useState(true)
   const [memories, setMemories] = useState([])
+  const [sessions, setSessions] = useState(readSessions)
+  const [sessionQuery, setSessionQuery] = useState('')
+  const [historyOpen, setHistoryOpen] = useState(false)
 
+  const recognitionRef = useRef(null)
   const fileInputRef = useRef(null)
   const scrollRef = useRef(null)
+  const composerRef = useRef(null)
   const stickToBottomRef = useRef(true)
 
   // ---------------------------------------------------------------- memory
@@ -176,7 +315,6 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
     loadMemories()
   }, [loadMemories])
 
-  // Persist the thread while the user is signed in, so refreshes keep the chat.
   useEffect(() => {
     try {
       if (window.localStorage.getItem('vux_onboarded') === 'true') saveChatHistory(messages)
@@ -185,6 +323,10 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
       /* storage unavailable; the session simply will not persist */
     }
   }, [messages])
+
+  useEffect(() => {
+    persistSessions(sessions)
+  }, [sessions])
 
   const forgetMemories = async () => {
     try {
@@ -196,9 +338,6 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
   }
 
   // --------------------------------------------------------------- scroll
-  //
-  // The view only follows the answer while the reader is already at the
-  // bottom. Scroll up to read something and the page stays where it is.
 
   const handleScroll = () => {
     const element = scrollRef.current
@@ -219,10 +358,42 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
   useEffect(() => {
     const element = scrollRef.current
     if (!element || !stickToBottomRef.current) return
-    // Set the position directly. A smooth scroll here would queue an
-    // animation per streamed chunk and the view would keep chasing itself.
     element.scrollTop = element.scrollHeight
   }, [messages, streamingMessage, isTyping, isStreaming])
+
+  // -------------------------------------------------------------- sessions
+
+  const archiveCurrent = (list = sessions) => {
+    if (!messages.some((message) => message.role === 'user')) return list
+    const entry = {
+      id: `s-${Date.now()}`,
+      title: chatTitle(messages),
+      messages,
+      updatedAt: new Date().toISOString(),
+    }
+    return [entry, ...list].slice(0, 12)
+  }
+
+  const openSession = (id) => {
+    setHistoryOpen(false)
+    if (id === 'current') return
+    const session = sessions.find((item) => item.id === id)
+    if (!session) return
+    const next = archiveCurrent(sessions).filter((item) => item.id !== id)
+    setSessions(next)
+    setMessages(session.messages)
+    setStreamingMessage('')
+    setIsStreaming(false)
+    setIsTyping(false)
+    setInput('')
+    setAttachedFileList([])
+    stickToBottomRef.current = true
+    requestAnimationFrame(() => scrollToLatest('auto'))
+  }
+
+  const deleteSession = (id) => {
+    setSessions((prev) => prev.filter((session) => session.id !== id))
+  }
 
   // -------------------------------------------------------------- sending
 
@@ -267,22 +438,22 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
     try {
       // Chat commands: /dailynews [topic] pulls the latest headlines from the
       // free news providers and answers right inside the thread.
-      const newsCommand = userText.match(/^\/dailynews(?:\s+(.*))?$/i) || userText.match(/^\/news(?:\s+(.*))?$/i);
+      const newsCommand = userText.match(/^\/dailynews(?:\s+(.*))?$/i) || userText.match(/^\/news(?:\s+(.*))?$/i)
       if (newsCommand) {
-        const topic = (newsCommand[1] || '').trim() || 'latest news';
-        const newsResponse = await fetch(apiUrl(`/api/news?topic=${encodeURIComponent(topic)}`));
-        const newsData = await newsResponse.json().catch(() => ({}));
-        const headlines = Array.isArray(newsData.news) ? newsData.news : [];
+        const topic = (newsCommand[1] || '').trim() || 'latest news'
+        const newsResponse = await fetch(apiUrl(`/api/news?topic=${encodeURIComponent(topic)}`))
+        const newsData = await newsResponse.json().catch(() => ({}))
+        const headlines = Array.isArray(newsData.news) ? newsData.news : []
         const reply = headlines.length
           ? `Here are the latest headlines for ${topic}:\n\n${headlines.map((headline, index) => `${index + 1}. ${headline.title} — ${headline.source}\n${headline.url}`).join('\n\n')}`
-          : 'Sorry, I could not fetch the latest news right now. Please try again in a moment.';
-        setMessages((prev) => [...prev, { role: 'user', content: userText }, { role: 'assistant', content: reply }]);
-        setInput('');
-        setIsTyping(false);
-        setIsStreaming(true);
-        await streamReply(reply);
-        loadMemories();
-        return;
+          : 'Sorry, I could not fetch the latest news right now. Please try again in a moment.'
+        setMessages((prev) => [...prev, { role: 'user', content: userText }, { role: 'assistant', content: reply }])
+        setInput('')
+        setIsTyping(false)
+        setIsStreaming(true)
+        await streamReply(reply)
+        loadMemories()
+        return
       }
 
       const imageParts = await Promise.all(attachedFileList
@@ -317,17 +488,17 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
 
       setIsTyping(false)
       setIsStreaming(true)
-      const remoteImages = Array.isArray(data.images) ? data.images : [];
+      const remoteImages = Array.isArray(data.images) ? data.images : []
       const assistantContent = [
         { type: 'text', text: replyText },
         ...remoteImages.map((image) => ({ type: 'image_url', image_url: { url: image.url } })),
-      ];
+      ]
       if (remoteImages.length) {
         // Answers that carry text plus internet images (news, links, online
         // sources) show those online images next to the text instead of
         // triggering a fresh image generation.
-        setMessages((prev) => [...prev, { role: 'assistant', content: assistantContent }]);
-        setIsStreaming(false);
+        setMessages((prev) => [...prev, { role: 'assistant', content: assistantContent }])
+        setIsStreaming(false)
       } else if (data.image) {
         // The chat image tool answered with a generated / edited image.
         setMessages((prev) => [...prev, {
@@ -353,6 +524,7 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
   }
 
   const startNewChat = () => {
+    setSessions(archiveCurrent())
     clearChatHistory()
     setMessages([{ role: 'assistant', content: WELCOME_MESSAGE }])
     setStreamingMessage('')
@@ -360,6 +532,8 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
     setIsTyping(false)
     setInput('')
     setAttachedFileList([])
+    setSessionQuery('')
+    setHistoryOpen(false)
     stickToBottomRef.current = true
     requestAnimationFrame(() => scrollToLatest('auto'))
   }
@@ -377,315 +551,257 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
   }
 
   const removeFile = (index) => {
-    setAttachedFileList(prev => prev.filter((_, i) => i !== index))
+    setAttachedFileList((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  const startVoice = () => {
+    if (!SpeechRecognition) {
+      setMessages((prev) => [...prev, { role: 'assistant', content: 'Voice input is not available in this browser. Chrome and Edge support it.' }])
+      return
+    }
+    if (isListening) {
+      recognitionRef.current?.stop()
+      setIsListening(false)
+      return
+    }
+    const recognition = new SpeechRecognition()
+    recognition.continuous = false
+    recognition.interimResults = true
+    recognition.lang = 'en-US'
+    recognition.onstart = () => setIsListening(true)
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results).map((result) => result[0].transcript).join('')
+      setInput(transcript)
+    }
+    recognition.onend = () => setIsListening(false)
+    recognition.onerror = (event) => {
+      setIsListening(false)
+      console.error('STT error:', event.error)
+    }
+    recognitionRef.current = recognition
+    recognition.start()
+  }
+
+  const currentTitle = chatTitle(messages)
+  const hasConversation = messages.some((message) => message.role === 'user')
+  const busy = isTyping || isStreaming
+
+  const historyProps = {
+    sessions,
+    currentTitle,
+    query: sessionQuery,
+    onQuery: setSessionQuery,
+    onNew: startNewChat,
+    onOpen: openSession,
+    onDelete: deleteSession,
+    active: true,
   }
 
   return (
-    <div className="h-[100dvh] flex flex-col lg:flex-row overflow-hidden bg-forge-bg">
-      {/* Mobile Header */}
-      {/* The room on the left is the app's own menu button, so the header
-          starts after it. */}
-      <header className="lg:hidden flex items-center justify-between pl-16 pr-4 py-3 border-b border-forge-border bg-forge-surface/50 backdrop-blur-sm shrink-0 z-20">
-        <div className="flex items-center gap-3">
-          <div>
-            <h1 className="text-lg font-display font-semibold">VUX AI Chat</h1>
-            <p className="text-xs text-forge-textMuted">Chat with VUX AI</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <MemoryMenu memories={memories} onForget={forgetMemories} />
-          <div className="flex items-center gap-1">
-            <div className="w-2 h-2 rounded-full bg-forge-success animate-pulse"></div>
-            <span className="text-xs text-forge-success">Online</span>
-          </div>
-          <button className="w-8 h-8 rounded-full bg-gradient-to-br from-forge-primary to-forge-primaryHover flex items-center justify-center text-white font-bold text-sm">
-            {username.charAt(0).toUpperCase()}
-          </button>
-        </div>
-      </header>
+    <div className="chat-shell">
+      <aside className="chat-history" aria-label="Chat history">
+        <HistoryPanel {...historyProps} />
+      </aside>
 
-      {/* Main Chat Area */}
-      <main className="flex-1 flex flex-col min-w-0 min-h-0">
-        {/* Chat Header - Desktop */}
-        <header className="hidden lg:flex items-center justify-between px-6 py-4 border-b border-forge-border bg-forge-surface/50 backdrop-blur-sm shrink-0 relative z-20">
-          <div>
-            <h1 className="text-xl font-display font-semibold">VUX AI Chat</h1>
-            <p className="text-sm text-forge-textMuted">Powered by VUX AI - Your intelligent coding companion</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-forge-success animate-pulse"></div>
-              <span className="text-sm text-forge-success">VUX AI Online</span>
-            </div>
-
-            {/* Memory: what Vux was told to remember */}
-            <MemoryMenu memories={memories} onForget={forgetMemories} />
-
+      <div className="chat-main">
+        <div className="chat-toolbar">
+          <div className="chat-toolbar-left">
             <button
-              onClick={startNewChat}
-              className="px-4 py-2 bg-forge-aiLight text-forge-ai rounded-lg hover:bg-forge-ai/20 transition-all"
+              type="button"
+              className="tb-icon chat-history-toggle"
+              onClick={() => setHistoryOpen(true)}
+              aria-label="Open chat history"
             >
-              New Chat
+              <Clock3 size={17} />
+            </button>
+            <div style={{ minWidth: 0 }}>
+              <h1>{hasConversation ? currentTitle : 'New conversation'}</h1>
+              <p><span className="chip-dot" style={{ display: 'inline-block', marginRight: 6 }} />VUX AI online · answers in your language</p>
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <MemoryMenu memories={memories} onForget={forgetMemories} />
+            <button type="button" className="btn btn-outline btn-sm" onClick={startNewChat}>
+              <Plus size={14} /> <span className="chat-new-label">New chat</span>
             </button>
           </div>
-        </header>
+        </div>
 
-        {/* Messages */}
-        <div className="relative flex-1 min-h-0">
-          <div
-            ref={scrollRef}
-            onScroll={handleScroll}
-            className="h-full overflow-y-auto overscroll-contain p-4 lg:p-6 space-y-4"
-          >
-          {messages.map((message, index) => (
-            <div key={index} className={`chat-bubble-enter flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-              <div className={`max-w-full lg:max-w-2xl ${
-                message.role === 'user'
-                  ? 'bg-forge-surfaceHigh border border-forge-border rounded-2xl rounded-tr-sm'
-                  : 'bg-forge-surface border border-forge-border rounded-2xl rounded-tl-sm'
-              } p-4`}>
-                {message.role === 'assistant' && (
-                  <div className="flex items-center gap-2 mb-2">
-                    <div className="w-6 h-6 rounded bg-gradient-to-br from-forge-primary to-forge-ai flex items-center justify-center text-xs">✨</div>
-                    <span className="text-xs text-forge-primary font-medium">VUX AI</span>
-                  </div>
+        <div className="chat-scroll">
+          <div className="chat-thread">
+            {messages.map((message, index) => (
+              <div key={index} className={`msg-row ${message.role === 'user' ? 'is-user' : ''} chat-bubble-enter`}>
+                {message.role !== 'user' && (
+                  <span className="msg-avatar" aria-hidden="true"><Sparkles size={14} /></span>
                 )}
-                <div className={`text-sm whitespace-pre-wrap ${message.role === 'assistant' ? 'chat-message-assistant' : 'chat-message-user'}`}>{renderMessage(message.content)}</div>
-              </div>
-            </div>
-          ))}
-
-          {/* Streaming Message */}
-          {isStreaming && streamingMessage && (
-            <div className="chat-bubble-enter flex justify-start">
-              <div className="bg-forge-surface border border-forge-border rounded-2xl rounded-tl-sm p-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="w-6 h-6 rounded bg-gradient-to-br from-forge-primary to-forge-ai flex items-center justify-center text-xs">✨</div>
-                  <span className="text-xs text-forge-primary font-medium">VUX AI</span>
-                </div>
-                <div className="text-sm whitespace-pre-wrap chat-message-assistant">
-                  {renderMessage(streamingMessage)}
-                  {isStreaming && <span className="typing-cursor"></span>}
+                <div className="msg-body">
+                  {message.role !== 'user' && <div className="msg-name">VUX AI</div>}
+                  <div className="msg-text">{renderMessage(message.content)}</div>
                 </div>
               </div>
-            </div>
-          )}
+            ))}
 
-          {isTyping && !isStreaming && (
-            <div className="chat-bubble-enter flex justify-start">
-              <div className="bg-forge-surface border border-forge-border rounded-2xl rounded-tl-sm p-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="w-6 h-6 rounded bg-gradient-to-br from-forge-primary to-forge-ai flex items-center justify-center text-xs">✨</div>
-                  <span className="text-xs text-forge-primary font-medium">VUX AI</span>
-                </div>
-                <div className="flex items-center gap-2" role="status" aria-label="Vux is thinking">
-                  <div className="flex items-center gap-1">
-                    <div className="w-2 h-2 rounded-full bg-forge-primary animate-bounce"></div>
-                    <div className="w-2 h-2 rounded-full bg-forge-primary animate-bounce" style={{ animationDelay: '0.1s' }}></div>
-                    <div className="w-2 h-2 rounded-full bg-forge-primary animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+            {!hasConversation && (
+              <div className="chat-suggestions stagger">
+                {SUGGESTIONS.map((suggestion) => {
+                  const Icon = suggestion.icon
+                  return (
+                    <button
+                      key={suggestion.title}
+                      type="button"
+                      className="chat-suggestion"
+                      onClick={() => {
+                        setInput(suggestion.text)
+                        composerRef.current?.focus()
+                      }}
+                    >
+                      <span className="chat-suggestion-icon"><Icon size={17} /></span>
+                      <span>
+                        <span className="chat-suggestion-title">{suggestion.title}</span>
+                        <span className="chat-suggestion-desc">{suggestion.text.replace(/\n+/g, ' ').slice(0, 64)}…</span>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            {isStreaming && streamingMessage && (
+              <div className="msg-row chat-bubble-enter">
+                <span className="msg-avatar" aria-hidden="true"><Sparkles size={14} /></span>
+                <div className="msg-body">
+                  <div className="msg-name">VUX AI</div>
+                  <div className="msg-text">
+                    {renderMessage(streamingMessage)}
+                    <span className="typing-cursor" />
                   </div>
-                  <span className="chat-thinking-particles" aria-hidden="true"><i /><i /><i /></span>
-                  <span className="text-xs text-forge-textMuted">Thinking</span>
                 </div>
               </div>
-            </div>
-          )}
-          </div>
+            )}
 
-          {/* Jump to the latest message */}
-          {!isNearBottom && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
+            {isTyping && !isStreaming && (
+              <div className="msg-row chat-bubble-enter">
+                <span className="msg-avatar" aria-hidden="true"><Sparkles size={14} /></span>
+                <div className="msg-body">
+                  <div className="msg-name">VUX AI</div>
+                  <div className="chat-typing" role="status" aria-label="VUX AI is thinking">
+                    <i /><i /><i />
+                    <span style={{ marginLeft: 6, fontSize: 11.5, color: 'var(--vx-muted)' }}>Thinking</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {!isNearBottom && (
+          <div style={{ position: 'relative', height: 0 }}>
+            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 10, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
               <button
+                type="button"
                 onClick={() => scrollToLatest('smooth')}
-                className="jump-to-latest pointer-events-auto"
+                className="jump-to-latest"
                 aria-label="Jump to the latest message"
+                style={{ pointerEvents: 'auto' }}
               >
-                <span aria-hidden="true">↓</span>
+                <ArrowUp size={13} style={{ transform: 'rotate(180deg)' }} />
                 <span>Latest</span>
               </button>
             </div>
-          )}
-        </div>
-
-        {/* Input Area */}
-        <div className="p-4 lg:p-6 border-t border-forge-border bg-forge-surface/50 backdrop-blur-sm shrink-0">
-          {/* Attached Files */}
-          {attachedFileList.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-3">
-              {attachedFileList.map((file, index) => (
-                <div key={index} className="flex items-center gap-2 bg-forge-surfaceLow border border-forge-border rounded-lg px-3 py-2">
-                  <span className="text-sm">📄 {file.name}</span>
-                  <button
-                    onClick={() => removeFile(index)}
-                    className="text-forge-textMuted hover:text-forge-text transition-colors"
-                  >
-                    ✕
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="flex items-center gap-2 lg:gap-3 mb-3">
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="w-8 h-8 lg:w-10 lg:h-10 rounded-lg bg-forge-surfaceLow border border-forge-border flex items-center justify-center hover:bg-forge-surfaceHigh transition-all"
-              title="Add files to review"
-            >
-              +
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              onChange={handleFileUpload}
-              className="hidden"
-            />
-            <div className="flex-1"></div>
-            <button
-              onClick={() => setContextPanelOpen(!contextPanelOpen)}
-              className="lg:hidden text-xs text-forge-textMuted hover:text-forge-text transition-colors"
-            >
-              Context
-            </button>
-            <button className="hidden lg:block text-xs text-forge-textMuted hover:text-forge-text transition-colors">
-              Context: {selectedContext === 'general' ? 'General' : 'Task Manager API'}
-            </button>
           </div>
-          <div className="relative">
-            <textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSend())}
-              placeholder="Ask anything..."
-              className="w-full bg-forge-surfaceLow border border-forge-border rounded-xl px-4 py-3 pr-12 text-sm text-forge-text focus:outline-none focus:border-forge-primary transition-all resize-none placeholder-forge-textDim"
-              rows={2}
-            />
-            <button
-              onClick={() => {
-                if (!SpeechRecognition) { alert('Voice input not supported in this browser'); return }
-                if (isListening) { recognitionRef.current?.stop(); setIsListening(false); return }
-                const recognition = new SpeechRecognition()
-                recognition.continuous = false
-                recognition.interimResults = true
-                recognition.lang = 'en-US'
-                recognition.onstart = () => setIsListening(true)
-                recognition.onresult = (event) => {
-                  const transcript = Array.from(event.results).map(r => r[0].transcript).join('')
-                  setInput(transcript)
-                }
-                recognition.onend = () => setIsListening(false)
-                recognition.onerror = (e) => { setIsListening(false); console.error('STT error:', e.error) }
-                recognitionRef.current = recognition
-                recognition.start()
-              }}
-              className={`absolute right-12 bottom-3 w-8 h-8 rounded-lg flex items-center justify-center transition-all ${
-                isListening ? 'bg-red-500 text-white animate-pulse' : 'bg-forge-surfaceLow text-forge-textMuted hover:bg-forge-surfaceHigh'
-              }`}
-              title={isListening ? 'Stop listening' : 'Voice input (STT)'}
-            >
-              {isListening ? '🔴' : '🎤'}
-            </button>
-            <button
-              onClick={handleSend}
-              disabled={isTyping || isStreaming || !input.trim()}
-              className="absolute right-3 bottom-3 w-8 h-8 rounded-lg bg-forge-primary text-black flex items-center justify-center hover:bg-forge-primaryHover transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              →
-            </button>
-          </div>
-        </div>
-      </main>
+        )}
 
-      {/* Context Panel - Desktop */}
-      <aside className="hidden lg:block w-80 flex-shrink-0 border-l border-forge-border p-4 space-y-4 overflow-y-auto">
-        {/* Current Context */}
-        <div className="bg-forge-surface border border-forge-border rounded-xl p-4">
-          <h3 className="font-display font-semibold mb-3">CURRENT CONTEXT</h3>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-forge-textMuted">Active Project</span>
-              <span className="text-forge-primary">Task Manager API</span>
-            </div>
-            <div className="text-xs text-forge-textMuted">
-              8 files • Python • FastAPI
-            </div>
-          </div>
-        </div>
-
-        {/* Related Files */}
-        <div className="bg-forge-surface border border-forge-border rounded-xl p-4">
-          <h3 className="font-display font-semibold mb-3">RELATED FILES</h3>
-          <div className="space-y-2">
-            {contextFiles.map((file, index) => (
-              <div key={index} className="flex items-center gap-2 text-sm hover:bg-forge-surfaceLow rounded-lg p-2 cursor-pointer transition-all">
-                <span className="text-forge-tech">📄</span>
-                <span className="flex-1">{file.name}</span>
-                <span className="text-xs text-forge-textDim">{file.size}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* AI Capabilities */}
-        <div className="bg-forge-surface border border-forge-border rounded-xl p-4">
-          <h3 className="font-display font-semibold mb-3">VUX AI CAPABILITIES</h3>
-          <div className="space-y-2">
-            {aiCapabilities.map((capability, index) => (
-              <div key={index} className="flex items-center gap-3 p-2 hover:bg-forge-surfaceLow rounded-lg cursor-pointer transition-all">
-                <span className="text-lg">{capability.icon}</span>
-                <div>
-                  <div className="text-sm font-medium">{capability.title}</div>
-                  <div className="text-xs text-forge-textMuted">{capability.desc}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Vux Pro */}
-        <div className="bg-gradient-to-br from-forge-primary/20 to-forge-ai/20 border border-forge-primary/30 rounded-xl p-4">
-          <div className="flex items-center gap-2 mb-2">
-            <span className="text-forge-primary font-semibold">VUX AI Pro</span>
-          </div>
-          <ul className="text-xs text-forge-textMuted space-y-1 mb-3">
-            <li>• Unlimited AI chats</li>
-            <li>• Advanced AI models</li>
-            <li>• Priority support</li>
-            <li>• More context</li>
-          </ul>
-          <button className="w-full px-4 py-2 bg-forge-primary text-black font-medium rounded-lg hover:bg-forge-primaryHover transition-all text-sm">
-            Upgrade Now
-          </button>
-        </div>
-      </aside>
-
-      {/* Mobile Context Panel */}
-      {contextPanelOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setContextPanelOpen(false)}></div>
-          <div className="panel-slide-in absolute right-0 top-0 h-full w-80 bg-forge-surface border-l border-forge-border p-4 overflow-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-display font-semibold">Context</h3>
-              <button onClick={() => setContextPanelOpen(false)} className="w-8 h-8 rounded-lg bg-forge-surfaceHigh flex items-center justify-center">✕</button>
-            </div>
-            <div className="space-y-4">
-              <div className="bg-forge-surfaceHigh border border-forge-border rounded-xl p-4">
-                <h4 className="font-medium text-sm mb-2">Current Project</h4>
-                <div className="text-forge-primary text-sm">Task Manager API</div>
-              </div>
-              <div className="bg-forge-surfaceHigh border border-forge-border rounded-xl p-4">
-                <h4 className="font-medium text-sm mb-2">Related Files</h4>
-                {contextFiles.map((file, index) => (
-                  <div key={index} className="flex items-center gap-2 text-sm py-1">
-                    <span>📄</span>
-                    <span>{file.name}</span>
-                  </div>
+        <div className="chat-composer-wrap">
+          <div className="chat-composer">
+            {attachedFileList.length > 0 && (
+              <div className="chat-attachments">
+                {attachedFileList.map((file, index) => (
+                  <span key={index} className="chat-attachment">
+                    <ImageIcon size={13} aria-hidden="true" />
+                    {file.name}
+                    <button type="button" onClick={() => removeFile(index)} aria-label={`Remove ${file.name}`} style={{ display: 'grid', placeItems: 'center', background: 'none', border: 0, color: 'inherit', cursor: 'pointer' }}>
+                      <X size={12} />
+                    </button>
+                  </span>
                 ))}
               </div>
+            )}
+
+            <div className="chat-input-shell">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleFileUpload}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="chat-input-btn"
+                title="Attach an image"
+                aria-label="Attach an image"
+              >
+                <Paperclip />
+              </button>
+
+              <textarea
+                ref={composerRef}
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey) {
+                    event.preventDefault()
+                    handleSend()
+                  }
+                }}
+                placeholder="Ask anything…"
+                rows={1}
+                aria-label="Message VUX AI"
+              />
+
+              <button
+                type="button"
+                onClick={startVoice}
+                className={`chat-input-btn ${isListening ? 'is-listening' : ''}`}
+                title={isListening ? 'Stop listening' : 'Voice input'}
+                aria-label={isListening ? 'Stop listening' : 'Start voice input'}
+              >
+                {isListening ? <Square /> : <Mic />}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleSend}
+                disabled={busy || (!input.trim() && attachedFileList.length === 0)}
+                className="chat-input-btn chat-send"
+                aria-label="Send message"
+              >
+                <ArrowUp />
+              </button>
             </div>
+
+            <p className="chat-hint">
+              Enter to send · Shift + Enter for a new line · VUX AI can make mistakes, so check important details.
+            </p>
           </div>
+        </div>
+      </div>
+
+      {historyOpen && (
+        <div className="chat-drawer-overlay" onClick={() => setHistoryOpen(false)}>
+          <aside className="chat-drawer" onClick={(event) => event.stopPropagation()} aria-label="Chat history">
+            <button
+              type="button"
+              className="chat-drawer-close"
+              onClick={() => setHistoryOpen(false)}
+              aria-label="Close chat history"
+            >
+              <X size={18} />
+            </button>
+            <HistoryPanel {...historyProps} />
+          </aside>
         </div>
       )}
     </div>

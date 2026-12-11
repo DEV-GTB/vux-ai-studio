@@ -1,3 +1,21 @@
+import {
+  Bot,
+  Bug,
+  Eye,
+  FileCode2,
+  FlaskConical,
+  FolderTree,
+  GitBranch,
+  Puzzle,
+  Rocket,
+  ScanSearch,
+  ScrollText,
+  Search,
+  Settings,
+  SquareTerminal,
+  TriangleAlert,
+  Upload,
+} from 'lucide-react';
 import { useWorkspace } from '../WorkspaceContext.jsx';
 import { PANEL_REGISTRY, getPanelDefinition } from '../panelRegistry.js';
 
@@ -11,6 +29,31 @@ import { PANEL_REGISTRY, getPanelDefinition } from '../panelRegistry.js';
  * The menu is a navigation surface only. It never renders a second copy of a
  * tool; it routes to the one implementation the workspace already has.
  */
+const TOOL_ICONS = {
+  editor: FileCode2,
+  files: FolderTree,
+  preview: Eye,
+  terminal: SquareTerminal,
+  output: Upload,
+  console: ScrollText,
+  problems: TriangleAlert,
+  tests: FlaskConical,
+  debug: Bug,
+  inspect: ScanSearch,
+  search: Search,
+  'source-control': GitBranch,
+  deploy: Rocket,
+  extensions: Puzzle,
+  assistant: Bot,
+  settings: Settings,
+};
+
+function ToolIcon({ id }) {
+  const Icon = TOOL_ICONS[id];
+  if (!Icon) return null;
+  return <Icon aria-hidden="true" />;
+}
+
 export function WorkspaceToolMenu({ mode, onSelect }) {
   const { activePanel, setActivePanel } = useWorkspace();
 
@@ -36,7 +79,7 @@ export function WorkspaceToolMenu({ mode, onSelect }) {
             aria-current={isActive ? 'true' : undefined}
             title={`${panel.label} — ${panel.description}`}
           >
-            <span aria-hidden="true" className="workspace-tool-menu-icon">{panel.icon}</span>
+            <span aria-hidden="true" className="workspace-tool-menu-icon"><ToolIcon id={panel.id} /></span>
             <span className="workspace-tool-menu-label">{panel.label}</span>
           </button>
         );
@@ -68,7 +111,7 @@ export function WorkspaceToolBar({ onSelect }) {
             aria-pressed={isActive}
             title={panel.description}
           >
-            <span aria-hidden="true">{panel.icon}</span>
+            <span aria-hidden="true" className="workspace-tool-menu-icon"><ToolIcon id={panel.id} /></span>
             <span>{panel.label}</span>
           </button>
         );

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react"
+import { ArrowRight, Box, Image as ImageIcon, MessageCircle, Sparkles } from "lucide-react"
 
 // Temporary preview sign-in.
 //
@@ -15,6 +16,12 @@ function cleanUsername(value) {
     .trim()
     .slice(0, 24)
 }
+
+const FEATURES = [
+  { icon: MessageCircle, title: "Chat and code", desc: "Ask, plan, and ship with one assistant." },
+  { icon: ImageIcon, title: "Image generation", desc: "Watermark-free visuals from a prompt." },
+  { icon: Box, title: "3D objects", desc: "Turn text or an image into a model." },
+]
 
 export default function AuthPage({ onSuccess }) {
   const existing = useMemo(() => {
@@ -60,40 +67,51 @@ export default function AuthPage({ onSuccess }) {
 
   return (
     <div className="auth-page">
-      <div className="auth-container">
-        <div className="auth-header">
-          <div
-            className="logo-animated"
-            style={{ width: "64px", height: "64px", margin: "0 auto 16px" }}
-          >
-            <img
-              src="/vux-logo.png"
-              alt="VUX AI"
-              style={{
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-                objectPosition: "center center",
-                borderRadius: "12px",
-              }}
-            />
+      <main className="auth-card">
+        <section className="auth-brand" aria-label="About VUX AI">
+          <div className="auth-brand-top">
+            <span className="auth-brand-logo">
+              <img src="/vux-logo.png" alt="" />
+            </span>
+            <div>
+              <div className="auth-brand-name">VUX AI</div>
+              <div className="auth-brand-sub">AI Studio</div>
+            </div>
           </div>
-          <h1>VUX AI Studio</h1>
-          <p>Your workspace for chat, code, images, and 3D.</p>
-        </div>
 
-        <div className="auth-form">
-          <div className="auth-preview-badge">Preview access · username only</div>
+          <div>
+            <span className="auth-brand-eyebrow"><Sparkles size={12} /> Preview workspace</span>
+            <h1>One workspace for<br />every idea.</h1>
+            <p>Chat, code, images, and 3D — together in a focused studio built for fast work.</p>
+          </div>
+
+          <ul className="auth-features">
+            {FEATURES.map((feature) => {
+              const Icon = feature.icon
+              return (
+                <li key={feature.title}>
+                  <span className="auth-feature-icon"><Icon size={16} /></span>
+                  <span>
+                    <strong>{feature.title}</strong>
+                    <span>{feature.desc}</span>
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+
+          <div className="auth-brand-foot">Username access · no password during the preview</div>
+        </section>
+
+        <section className="auth-form-panel">
+          <span className="auth-preview-badge">Preview access · username only</span>
           <h2>{existing ? `Welcome back, ${existing}` : "Pick a username"}</h2>
           <p className="auth-hint">
-            No email or password needed during the preview. Your name appears in
-            the workspace and stays on this device.
+            No email or password needed during the preview. Your name appears in the workspace and stays on this device.
           </p>
 
           <form onSubmit={handleSubmit}>
-            <label className="auth-label" htmlFor="preview-username">
-              Username
-            </label>
+            <label className="auth-label" htmlFor="preview-username">Username</label>
             <div className="auth-input-row">
               <span className="auth-avatar" aria-hidden="true">
                 {(cleanUsername(username)[0] || "V").toUpperCase()}
@@ -116,19 +134,19 @@ export default function AuthPage({ onSuccess }) {
               />
             </div>
 
-            {error && <p className="auth-error">{error}</p>}
+            {error && <p className="auth-error" role="alert">{error}</p>}
 
             <button type="submit" className="auth-submit" disabled={loading}>
               {loading ? "Opening your studio…" : existing ? "Continue to studio" : "Enter studio"}
+              {!loading && <ArrowRight size={16} />}
             </button>
           </form>
 
           <p className="auth-note">
-            Email, Google, and GitHub sign-in return at the end of the preview.
-            Until then every workspace is open to you.
+            Email and third-party sign-in return at the end of the preview. Until then every workspace is open to you.
           </p>
-        </div>
-      </div>
+        </section>
+      </main>
     </div>
   )
 }

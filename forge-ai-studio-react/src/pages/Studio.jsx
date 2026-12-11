@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useRef } from 'react'
+import { Brain, Braces, Bug, Cloud, Download, File, FileCode2, FilePlus2, FileText, Flame, FlaskConical, Folder, FolderOpen, FolderPlus, Globe, Image as ImageIcon, Menu as MenuIcon, Monitor, Moon, Palette, Pencil, Pin, Play, Rocket, Search, Smartphone, Sparkles, SquareTerminal, Sun, Tablet, Trash2, TriangleAlert, Upload, Wrench } from 'lucide-react'
 import Editor from '@monaco-editor/react'
 import { apiUrl } from '../lib/api.js'
 import { WorkspaceProvider, useWorkspace } from '../workspace/WorkspaceContext.jsx'
@@ -25,26 +26,26 @@ const forgeDarkTheme = {
   base: 'vs-dark',
   inherit: true,
   rules: [
-    { token: '', background: '0b1326', foreground: 'dae2fd' },
-    { token: 'comment', foreground: '6b7280', fontStyle: 'italic' },
-    { token: 'keyword', foreground: 'c084fc' },
-    { token: 'string', foreground: '34d399' },
-    { token: 'number', foreground: 'f472b6' },
-    { token: 'type', foreground: '60a5fa' },
-    { token: 'function', foreground: 'fbbf24' },
-    { token: 'variable', foreground: 'dae2fd' },
+    { token: '', background: '0b1020', foreground: 'eef4ff' },
+    { token: 'comment', foreground: '71829b', fontStyle: 'italic' },
+    { token: 'keyword', foreground: '9585ff' },
+    { token: 'string', foreground: '39d99a' },
+    { token: 'number', foreground: 'ffbe63' },
+    { token: 'type', foreground: '38d9f5' },
+    { token: 'function', foreground: 'a2b1c6' },
+    { token: 'variable', foreground: 'eef4ff' },
   ],
   colors: {
-    'editor.background': '#0b1326',
-    'editor.foreground': '#dae2fd',
-    'editor.lineHighlightBackground': '#1a1f2e',
-    'editorCursor.foreground': '#60a5fa',
-    'editor.selectionBackground': '#374151',
-    'editor.inactiveSelectionBackground': '#1f2937',
-    'editorLineNumber.foreground': '#6b7280',
-    'editorLineNumber.activeForeground': '#dae2fd',
-    'editorIndentGuide.background': '#1f2937',
-    'editorIndentGuide.activeBackground': '#374151',
+    'editor.background': '#0b1020',
+    'editor.foreground': '#eef4ff',
+    'editor.lineHighlightBackground': '#121e32',
+    'editorCursor.foreground': '#38d9f5',
+    'editor.selectionBackground': '#263650',
+    'editor.inactiveSelectionBackground': '#16243a',
+    'editorLineNumber.foreground': '#71829b',
+    'editorLineNumber.activeForeground': '#eef4ff',
+    'editorIndentGuide.background': '#1b2c45',
+    'editorIndentGuide.activeBackground': '#263650',
   }
 }
 
@@ -99,16 +100,21 @@ function getMonacoLanguage(name) {
   return 'plaintext'
 }
 
-function getFileIcon(name) {
-  if (name.endsWith('.html')) return '🌐'
-  if (name.endsWith('.css')) return '🎨'
-  if (name.endsWith('.js') || name.endsWith('.jsx')) return '📜'
-  if (name.endsWith('.ts') || name.endsWith('.tsx')) return '📘'
-  if (name.endsWith('.py')) return '🐍'
-  if (name.endsWith('.json')) return '📋'
-  if (name.endsWith('.md')) return '📝'
-  if (name.endsWith('.png') || name.endsWith('.jpg') || name.endsWith('.svg')) return '🖼️'
-  return '📄'
+function fileTypeIcon(name) {
+  if (name.endsWith('.html')) return Globe
+  if (name.endsWith('.css')) return Palette
+  if (name.endsWith('.js') || name.endsWith('.jsx')) return FileCode2
+  if (name.endsWith('.ts') || name.endsWith('.tsx')) return FileCode2
+  if (name.endsWith('.py')) return FileCode2
+  if (name.endsWith('.json')) return Braces
+  if (name.endsWith('.md')) return FileText
+  if (name.endsWith('.png') || name.endsWith('.jpg') || name.endsWith('.svg')) return ImageIcon
+  return File
+}
+
+function FileTypeIcon({ name, size = 13 }) {
+  const Icon = fileTypeIcon(name)
+  return <Icon size={size} className="shrink-0 text-forge-textMuted" aria-hidden="true" />
 }
 
 function extractCode(text) {
@@ -164,7 +170,18 @@ async function requestWorkspace(endpoint, method = 'GET', body) {
     cache: 'no-store',
   })
   const result = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(result.error || `Workspace request failed (${response.status}).`)
+  if (result?.unavailable || result?.code === 'HOSTED_EXECUTION_DISABLED') {
+    const error = new Error(result.error || 'Hosted workspace execution is unavailable in the preview.')
+    error.code = 'HOSTED_EXECUTION_DISABLED'
+    error.status = response.status
+    throw error
+  }
+  if (!response.ok) {
+    const error = new Error(result.error || `Workspace request failed (${response.status}).`)
+    error.code = result.code
+    error.status = response.status
+    throw error
+  }
   return result
 }
 
@@ -182,11 +199,11 @@ const activityBarItems = [
 
 // Bottom panel tabs
 const bottomPanelTabs = [
-  { id: 'terminal', icon: '💻', label: 'Terminal' },
-  { id: 'output', icon: '📤', label: 'Output' },
-  { id: 'problems', icon: '⚠️', label: 'Problems' },
-  { id: 'test', icon: '🧪', label: 'Test' },
-  { id: 'debug', icon: '🐛', label: 'Debug Console' },
+  { id: 'terminal', icon: SquareTerminal, label: 'Terminal' },
+  { id: 'output', icon: Upload, label: 'Output' },
+  { id: 'problems', icon: TriangleAlert, label: 'Problems' },
+  { id: 'test', icon: FlaskConical, label: 'Test' },
+  { id: 'debug', icon: Bug, label: 'Debug Console' },
 ]
 
 // ============================================================================
@@ -876,8 +893,15 @@ self.addEventListener('fetch', e => {
       setWorkspaceStatus(workspace.truncated ? 'Workspace loaded (file limit reached)' : 'Local workspace ready')
     }).catch((error) => {
       if (!active) return
-      setWorkspaceStatus(`Local workspace unavailable: ${error.message}`)
-      setTerminalHistory((current) => [...current, { type: 'error', text: `Workspace: ${error.message}` }])
+      // The preview has no hosted runtime: files live in the browser. That is
+      // expected, so it is not reported as a failure in the terminal.
+      const localOnly = error?.code === 'HOSTED_EXECUTION_DISABLED'
+      if (localOnly) {
+        setWorkspaceStatus('Local workspace · files stay in this browser')
+      } else {
+        setWorkspaceStatus(`Local workspace unavailable: ${error.message}`)
+        setTerminalHistory((current) => [...current, { type: 'error', text: `Workspace: ${error.message}` }])
+      }
       loadProjectsFromBrowser().then((saved) => {
         if (!active || !saved?.length) return
         const restoredFiles = saved[0].files || {}
@@ -1459,6 +1483,11 @@ self.addEventListener('fetch', e => {
         method: 'POST',
       })
       if (!response.ok) throw new Error('Failed to create zip')
+      const contentType = response.headers.get('content-type') || ''
+      if (contentType.includes('application/json')) {
+        const result = await response.json().catch(() => ({}))
+        throw new Error(result.error || 'Zip download is unavailable in the preview')
+      }
       const blob = await response.blob()
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
@@ -2093,21 +2122,15 @@ self.addEventListener('fetch', e => {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-forge-bg text-forge-text overflow-hidden">
+    <div className="h-full flex flex-col bg-forge-bg text-forge-text overflow-hidden">
       {/* Top Menu Bar */}
-      <header className="flex items-center justify-between px-2 py-1 border-b border-forge-border bg-forge-surface text-xs">
-        <div className="flex items-center gap-2">
-          <button onClick={toggleMobileMenu} className="lg:hidden p-1 hover:bg-forge-surfaceLow rounded">
-            ☰
+      <header className="flex items-center justify-between gap-3 px-3 py-2 border-b border-forge-border bg-forge-surface text-xs">
+        <div className="flex items-center gap-2 min-w-0">
+          <button onClick={toggleMobileMenu} className="lg:hidden p-1.5 hover:bg-forge-surfaceLow rounded" aria-label="Toggle workspace sidebar">
+            <MenuIcon size={16} />
           </button>
           <span className="font-display font-bold text-forge-primary text-sm">VUX</span>
-          <nav className="hidden md:flex items-center gap-1">
-            {['File', 'Edit', 'View', 'Go', 'Run', 'Terminal', 'Help'].map(item => (
-              <button key={item} className="px-2 py-1 hover:bg-forge-surfaceLow rounded">
-                {item}
-              </button>
-            ))}
-          </nav>
+          <span className="hidden sm:inline text-forge-textMuted">Studio</span>
         </div>
         <div className="flex items-center gap-2">
           <select 
@@ -2125,20 +2148,20 @@ self.addEventListener('fetch', e => {
           >
             {projects.map((item, index) => <option key={`${item.name}-${index}`} value={index}>{item.name}</option>)}
           </select>
-          <button onClick={createProject} className="rounded bg-forge-primary px-2 py-1 text-xs font-semibold text-black">+ Project</button>
+          <button onClick={createProject} className="rounded bg-forge-primary px-2.5 py-1.5 text-xs font-semibold text-black">+ Project</button>
           <button
             onClick={() => generateOneClickVibe()}
             className="rounded bg-forge-gradient px-3 py-1.5 text-xs font-semibold text-black"
             title="One-Click Vibe — AI creates hero image, music, and starter files"
           >
-            ✨ Vibe
+            Vibe
           </button>
           <WorkspaceModeMenu compact={effectiveMode === 'mobile'} />
         </div>
       </header>
 
       {/* Main IDE Layout */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-hidden min-h-0">
         {/* Workspace tool menu — every tool has its own entry. */}
         <WorkspaceToolMenu
           mode={effectiveMode}
@@ -2149,18 +2172,18 @@ self.addEventListener('fetch', e => {
 
         {/* Sidebar */}
         {sidebarVisible && (
-          <aside className="w-64 bg-forge-surface border-r border-forge-border flex flex-col flex-shrink-0 overflow-hidden">
+          <aside className="w-[256px] min-h-0 bg-forge-surface border-r border-forge-border flex flex-col flex-shrink-0 overflow-hidden">
             {activeActivity === 'explorer' && (
               <div className="flex-1 flex flex-col overflow-hidden">
                 <div className="flex items-center justify-between px-3 py-2 border-b border-forge-border">
                   <h2 className="text-xs font-semibold tracking-widest">EXPLORER</h2>
                   <div className="flex gap-1">
-                    <button onClick={() => setShowNewFileInput(!showNewFileInput)} className="p-1 hover:bg-forge-surfaceLow rounded text-xs" title="New File">📄</button>
-                    <button onClick={() => setShowNewFolderInput(!showNewFolderInput)} className="p-1 hover:bg-forge-surfaceLow rounded text-xs" title="New Folder">📁</button>
-                    <button onClick={importFolderFromDevice} className="p-1 hover:bg-forge-surfaceLow rounded text-xs" title="Import Folder from Device">📥</button>
-                    <button onClick={downloadWorkspaceZip} className="p-1 hover:bg-forge-surfaceLow rounded text-xs" title="Download Workspace as ZIP">📦</button>
-                    <button onClick={generatePWA} className="p-1 hover:bg-forge-surfaceLow rounded text-xs" title="Generate PWA (manifest.json + sw.js)">📱</button>
-                    <button onClick={() => setShowAssetLab(!showAssetLab)} className="p-1 hover:bg-forge-surfaceLow rounded text-xs" title="Asset Lab (Image/3D/Music/Speech)">🎨</button>
+                    <button onClick={() => setShowNewFileInput(!showNewFileInput)} className="p-1 hover:bg-forge-surfaceLow rounded" title="New File" aria-label="New file"><FilePlus2 size={13} /></button>
+                    <button onClick={() => setShowNewFolderInput(!showNewFolderInput)} className="p-1 hover:bg-forge-surfaceLow rounded" title="New Folder" aria-label="New folder"><FolderPlus size={13} /></button>
+                    <button onClick={importFolderFromDevice} className="p-1 hover:bg-forge-surfaceLow rounded" title="Import Folder from Device" aria-label="Import folder from device"><Upload size={13} /></button>
+                    <button onClick={downloadWorkspaceZip} className="p-1 hover:bg-forge-surfaceLow rounded" title="Download Workspace as ZIP" aria-label="Download workspace as ZIP"><Download size={13} /></button>
+                    <button onClick={generatePWA} className="p-1 hover:bg-forge-surfaceLow rounded" title="Generate PWA (manifest.json + sw.js)" aria-label="Generate PWA"><Smartphone size={13} /></button>
+                    <button onClick={() => setShowAssetLab(!showAssetLab)} className="p-1 hover:bg-forge-surfaceLow rounded" title="Asset Lab (Image/3D/Music/Speech)" aria-label="Open Asset Lab"><Palette size={13} /></button>
                   </div>
                 </div>
                 
@@ -2193,7 +2216,7 @@ self.addEventListener('fetch', e => {
                 <div className="flex-1 overflow-auto p-2">
                   <div className="mb-2">
                     <div className="flex items-center gap-2 px-2 py-1 text-xs font-semibold text-forge-textMuted">
-                      <span>📁</span>
+                      <Folder size={13} aria-hidden="true" />
                       <span>{project.name}</span>
                     </div>
                     <p className="px-2 text-[10px] text-forge-textMuted">{workspaceStatus}</p>
@@ -2201,8 +2224,8 @@ self.addEventListener('fetch', e => {
 
                   {sortedWorkspaceFolders.map((folder) => (
                     <div key={folder} className="flex items-center justify-between px-2 py-1 rounded hover:bg-forge-surfaceLow group text-xs">
-                      <span className="truncate" title={folder}>📁 {folder}</span>
-                      <button onClick={() => deleteFolder(folder)} className="hidden group-hover:block p-1" title={`Delete ${folder}`}>🗑</button>
+                      <span className="flex items-center gap-1.5 truncate" title={folder}><Folder size={12} aria-hidden="true" /> {folder}</span>
+                      <button onClick={() => deleteFolder(folder)} className="hidden group-hover:block p-1" title={`Delete ${folder}`} aria-label={`Delete ${folder}`}>×</button>
                     </div>
                   ))}
                   
@@ -2219,12 +2242,12 @@ self.addEventListener('fetch', e => {
                         onClick={() => openFile(name)}
                         className={`flex items-center gap-2 text-sm flex-1 text-left ${activeTab === name ? 'bg-forge-primaryLight text-forge-primary' : ''}`}
                       >
-                        <span>{getFileIcon(name)}</span>
+                        <FileTypeIcon name={name} size={13} />
                         <span className="truncate">{name}</span>
                       </button>
                       <div className="hidden group-hover:flex gap-1">
-                        <button onClick={() => renameFile(name)} className="p-1 hover:bg-forge-surfaceLow rounded text-xs" title="Rename">✏️</button>
-                        <button onClick={() => deleteFile(name)} className="p-1 hover:bg-forge-surfaceLow rounded text-xs" title="Delete">🗑️</button>
+                        <button onClick={() => renameFile(name)} className="p-1 hover:bg-forge-surfaceLow rounded" title="Rename" aria-label={`Rename ${name}`}><Pencil size={12} /></button>
+                        <button onClick={() => deleteFile(name)} className="p-1 hover:bg-forge-surfaceLow rounded" title="Delete" aria-label={`Delete ${name}`}><Trash2 size={12} /></button>
                       </div>
                     </div>
                   ))}
@@ -2277,17 +2300,17 @@ self.addEventListener('fetch', e => {
                   disabled={isRunning || !projectInfo?.runCommand}
                   className="w-full bg-forge-success text-black px-3 py-2 rounded text-xs font-semibold mb-2 disabled:opacity-40"
                 >
-                  {isRunning ? 'Running...' : '▶ Run Project'}
+                  {isRunning ? 'Running...' : <><Play size={12} aria-hidden="true" /> Run Project</>}
                 </button>
                 <button 
                   onClick={fixProject}
                   disabled={!projectHealth?.issues?.length && !projectHealth?.warnings?.length}
                   className="w-full bg-forge-primary text-black px-3 py-2 rounded text-xs font-semibold mb-2 disabled:opacity-40"
                 >
-                  🔧 Fix Project
+                  <Wrench size={12} aria-hidden="true" /> Fix Project
                 </button>
                 <button className="w-full bg-forge-tech text-black px-3 py-2 rounded text-xs font-semibold">
-                  🐛 Debug Project
+                  <Bug size={12} aria-hidden="true" /> Debug Project
                 </button>
                 
                 {scanProjectHealth && (
@@ -2339,7 +2362,7 @@ self.addEventListener('fetch', e => {
                   onClick={() => setShowDeployModal(true)}
                   className="w-full bg-forge-primary text-black px-3 py-2 rounded text-xs font-semibold mb-2"
                 >
-                  🚀 Deploy Project
+                  <Rocket size={12} aria-hidden="true" /> Deploy Project
                 </button>
                 
                 <div className="space-y-2 mt-4">
@@ -2347,7 +2370,7 @@ self.addEventListener('fetch', e => {
                   
                   <button className="w-full p-2 bg-forge-surfaceLow border border-forge-border rounded text-left hover:border-forge-primary/50 transition-all">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-lg">🌐</span>
+                      <span className="text-lg text-forge-textMuted"><Globe size={18} aria-hidden="true" /></span>
                       <span className="text-xs font-medium">Vercel</span>
                     </div>
                     <div className="text-xs text-forge-textMuted">Deploy to Vercel platform</div>
@@ -2355,7 +2378,7 @@ self.addEventListener('fetch', e => {
                   
                   <button className="w-full p-2 bg-forge-surfaceLow border border-forge-border rounded text-left hover:border-forge-primary/50 transition-all">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-lg">☁️</span>
+                      <span className="text-lg text-forge-textMuted"><Cloud size={18} aria-hidden="true" /></span>
                       <span className="text-xs font-medium">Netlify</span>
                     </div>
                     <div className="text-xs text-forge-textMuted">Deploy to Netlify</div>
@@ -2363,7 +2386,7 @@ self.addEventListener('fetch', e => {
                   
                   <button className="w-full p-2 bg-forge-surfaceLow border border-forge-border rounded text-left hover:border-forge-primary/50 transition-all">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-lg">🔥</span>
+                      <span className="text-lg text-forge-textMuted"><Flame size={18} aria-hidden="true" /></span>
                       <span className="text-xs font-medium">Firebase</span>
                     </div>
                     <div className="text-xs text-forge-textMuted">Deploy to Firebase Hosting</div>
@@ -2371,7 +2394,7 @@ self.addEventListener('fetch', e => {
                   
                   <button className="w-full p-2 bg-forge-surfaceLow border border-forge-border rounded text-left hover:border-forge-primary/50 transition-all">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-lg">🐳</span>
+                      <span className="text-lg text-forge-textMuted"><SquareTerminal size={18} aria-hidden="true" /></span>
                       <span className="text-xs font-medium">Docker</span>
                     </div>
                     <div className="text-xs text-forge-textMuted">Containerize and deploy</div>
@@ -2500,7 +2523,7 @@ self.addEventListener('fetch', e => {
         )}
 
         {/* Main Editor Area */}
-        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
           {/* Tabs */}
           <div className="flex items-center bg-forge-surface border-b border-forge-border overflow-x-auto">
             {/* Pinned tabs */}
@@ -2516,8 +2539,8 @@ self.addEventListener('fetch', e => {
                   activeTab === tab ? 'bg-forge-surfaceLow text-forge-primary' : 'hover:bg-forge-surfaceLow'
                 }`}
               >
-                <span className="text-xs">📌</span>
-                <span>{getFileIcon(tab)}</span>
+                <span className="text-xs"><Pin size={11} aria-hidden="true" /></span>
+                <FileTypeIcon name={tab} size={13} />
                 <span className="truncate">{tab}</span>
               </div>
             ))}
@@ -2534,7 +2557,7 @@ self.addEventListener('fetch', e => {
                   activeTab === tab ? 'bg-forge-surfaceLow text-forge-primary' : 'hover:bg-forge-surfaceLow'
                 }`}
               >
-                <span>{getFileIcon(tab)}</span>
+                <FileTypeIcon name={tab} size={13} />
                 <span className="truncate">{tab}</span>
                 <button
                   onClick={(e) => closeTab(tab, e)}
@@ -2556,32 +2579,34 @@ self.addEventListener('fetch', e => {
           <div className="flex-1 flex overflow-hidden">
             {/* Code Editor */}
             <div className={`flex-1 flex flex-col min-w-0 ${previewVisible ? 'w-1/2' : 'w-full'}`}>
-              <div className="flex items-center justify-between px-3 py-1 border-b border-forge-border bg-forge-surfaceLow text-xs">
-                <span>{activeTab || 'No file selected'}</span>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => saveWorkspaceFile(activeTab, draft)} disabled={!activeTab} className="hover:bg-forge-surfaceLow px-2 py-1 rounded disabled:opacity-40" title="Save to workspace (Ctrl+S)">Save</button>
-                  <button onClick={saveActiveFileToDevice} disabled={!activeTab} className="hover:bg-forge-surfaceLow px-2 py-1 rounded disabled:opacity-40" title="Save this file to your device">Save to device</button>
+              <div className="flex items-center justify-between gap-2 px-3 py-1 border-b border-forge-border bg-forge-surfaceLow text-xs min-w-0">
+                <span className="truncate min-w-0">{activeTab || 'No file selected'}</span>
+                <div className="flex items-center gap-1 shrink-0 overflow-x-auto">
+                  <button onClick={() => saveWorkspaceFile(activeTab, draft)} disabled={!activeTab} className="hover:bg-forge-surfaceHigh px-2 py-1 rounded disabled:opacity-40 whitespace-nowrap" title="Save to workspace (Ctrl+S)">Save</button>
+                  <button onClick={saveActiveFileToDevice} disabled={!activeTab} className="hover:bg-forge-surfaceHigh p-1.5 rounded disabled:opacity-40" title="Save this file to your device" aria-label="Save this file to your device"><Download size={13} /></button>
                   {supportsFolderAccess() && (
-                    <button onClick={openLocalFolder} className="hover:bg-forge-surfaceLow px-2 py-1 rounded" title="Open a folder from your device">Open folder</button>
+                    <button onClick={openLocalFolder} className="hover:bg-forge-surfaceHigh p-1.5 rounded" title="Open a folder from your device" aria-label="Open a folder from your device"><FolderOpen size={13} /></button>
                   )}
                   {supportsFolderAccess() && (
-                    <button onClick={exportProjectToFolder} className="hover:bg-forge-surfaceLow px-2 py-1 rounded" title="Export the project to a folder on your device">Export folder</button>
+                    <button onClick={exportProjectToFolder} className="hover:bg-forge-surfaceHigh p-1.5 rounded" title="Export the project to a folder on your device" aria-label="Export the project to a folder"><Upload size={13} /></button>
                   )}
                   <button
                     onClick={() => setShowCommandPalette(true)}
-                    className="hover:bg-forge-surfaceLow px-2 py-1 rounded"
+                    className="hover:bg-forge-surfaceHigh px-2 py-1 rounded"
                     title="Command Palette (Ctrl+Shift+P)"
+                    aria-label="Open command palette"
                   >
                     ⌘
                   </button>
                   <button
                     onClick={() => setShowSearchPanel(true)}
-                    className="hover:bg-forge-surfaceLow px-2 py-1 rounded"
+                    className="hover:bg-forge-surfaceHigh p-1.5 rounded"
                     title="Search (Ctrl+F)"
+                    aria-label="Search in files"
                   >
-                    🔍
+                    <Search size={13} />
                   </button>
-                  <button onClick={() => setPreviewVisible(!previewVisible)} className="hover:bg-forge-surfaceLow px-2 py-1 rounded">
+                  <button onClick={() => setPreviewVisible(!previewVisible)} className="hover:bg-forge-surfaceHigh px-2 py-1 rounded whitespace-nowrap">
                     {previewVisible ? 'Close Preview' : 'Open Preview'}
                   </button>
                 </div>
@@ -2646,7 +2671,7 @@ self.addEventListener('fetch', e => {
                     className="hover:bg-forge-surfaceHigh px-2 py-1 rounded"
                     title="Toggle theme"
                   >
-                    {editorTheme === 'forge-dark' ? '🌙' : '☀️'}
+                    {editorTheme === 'forge-dark' ? <Moon size={13} /> : <Sun size={13} />}
                   </button>
                   <button 
                     onClick={() => setEditorFontSize(editorFontSize === 14 ? 16 : 14)}
@@ -2664,7 +2689,7 @@ self.addEventListener('fetch', e => {
               <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
                 <div className="bg-forge-surface border border-forge-border rounded-2xl p-6 max-w-md w-full">
                   <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-lg font-display font-bold">🔍 Element Inspector</h2>
+                    <h2 className="text-lg font-display font-bold flex items-center gap-2"><Search size={16} aria-hidden="true" /> Element Inspector</h2>
                     <button onClick={() => setElementInspectorVisible(false)} className="w-8 h-8 rounded-lg bg-forge-surfaceLow border border-forge-border flex items-center justify-center hover:bg-forge-surfaceHigh">
                       ×
                     </button>
@@ -2716,7 +2741,7 @@ self.addEventListener('fetch', e => {
                         }}
                         className="flex-1 rounded bg-forge-ai text-black px-3 py-2 text-sm font-semibold"
                       >
-                        ✨ Ask AI to Edit
+                        <Sparkles size={13} aria-hidden="true" /> Ask AI to Edit
                       </button>
                       <button
                         onClick={() => setElementInspectorVisible(false)}
@@ -2742,8 +2767,10 @@ self.addEventListener('fetch', e => {
                           key={device}
                           onClick={() => setPreviewDevice(device)}
                           className={`px-2 py-1 text-xs rounded ${previewDevice === device ? 'bg-forge-primary text-black' : 'hover:bg-forge-surfaceHigh'}`}
+                          aria-label={`${device} preview`}
+                          title={`${device} preview`}
                         >
-                          {device === 'desktop' ? '🖥️' : device === 'tablet' ? '📱' : '📲'}
+                          {device === 'desktop' ? <Monitor size={13} /> : device === 'tablet' ? <Tablet size={13} /> : <Smartphone size={13} />}
                         </button>
                       ))}
                     </div>
@@ -2772,7 +2799,7 @@ self.addEventListener('fetch', e => {
                     </div>
                   ) : (
                     <div className="flex flex-col items-center justify-center h-full text-gray-500 text-sm">
-                      <div className="text-4xl mb-2">🖥️</div>
+                      <div className="mb-2 text-forge-textDim"><Monitor size={36} aria-hidden="true" /></div>
                       <div>Click "Open Preview" to see your website</div>
                       <div className="text-xs mt-2 text-gray-400">Supports desktop, tablet, and mobile views</div>
                     </div>
@@ -2787,7 +2814,9 @@ self.addEventListener('fetch', e => {
             <div className="h-48 border-t border-forge-border flex flex-col bg-forge-surface">
               {/* Panel Tabs */}
               <div className="flex items-center border-b border-forge-border bg-forge-surfaceLow">
-                {bottomPanelTabs.map(tab => (
+                {bottomPanelTabs.map(tab => {
+                  const TabIcon = tab.icon
+                  return (
                   <button
                     key={tab.id}
                     onClick={() => setActiveBottomPanel(tab.id)}
@@ -2795,10 +2824,11 @@ self.addEventListener('fetch', e => {
                       activeBottomPanel === tab.id ? 'bg-forge-surface text-forge-primary border-t-2 border-forge-primary' : 'hover:bg-forge-surface'
                     }`}
                   >
-                    <span>{tab.icon}</span>
+                    <TabIcon size={13} aria-hidden="true" />
                     <span>{tab.label}</span>
                   </button>
-                ))}
+                  )
+                })}
                 <div className="flex-1" />
                 <button
                   onClick={() => setBottomPanelVisible(false)}
@@ -2912,7 +2942,7 @@ self.addEventListener('fetch', e => {
 
         {/* AI Panel */}
         {aiPanelVisible && effectiveMode !== 'mobile' && (
-          <aside className="w-80 border-l border-forge-border bg-forge-surface flex flex-col flex-shrink-0">
+          <aside className="w-[320px] min-h-0 border-l border-forge-border bg-forge-surface flex flex-col flex-shrink-0">
             <div className="flex items-center justify-between px-3 py-2 border-b border-forge-border">
               <h2 className="text-xs font-semibold tracking-widest">AI ASSISTANT</h2>
               <div className="flex items-center gap-2">
@@ -2991,7 +3021,7 @@ self.addEventListener('fetch', e => {
                       disabled={isAiWorking || !aiPrompt.trim()}
                       className="w-full rounded-lg bg-forge-ai text-black px-3 py-2 text-sm font-semibold disabled:opacity-40"
                     >
-                      {isAiWorking ? 'Creating Plan...' : '🧠 Generate Plan'}
+                      {isAiWorking ? 'Creating Plan...' : <><Brain size={15} aria-hidden="true" /> Generate Plan</>}
                     </button>
                   </form>
                 )}
@@ -3099,7 +3129,7 @@ self.addEventListener('fetch', e => {
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-forge-surface border border-forge-border rounded-2xl p-6 max-w-lg w-full">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-display font-bold">🎨 Asset Lab</h2>
+              <h2 className="text-xl font-display font-bold flex items-center gap-2"><Palette size={18} aria-hidden="true" /> Asset Lab</h2>
               <button onClick={() => setShowAssetLab(false)} className="w-8 h-8 rounded-lg bg-forge-surfaceLow border border-forge-border flex items-center justify-center hover:bg-forge-surfaceHigh">
                 ×
               </button>
@@ -3153,7 +3183,7 @@ self.addEventListener('fetch', e => {
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-forge-surface border border-forge-border rounded-2xl p-6 max-w-2xl w-full">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-display font-bold">🚀 Deploy Project</h2>
+              <h2 className="text-xl font-display font-bold flex items-center gap-2"><Rocket size={18} aria-hidden="true" /> Deploy Project</h2>
               <button 
                 onClick={() => setShowDeployModal(false)}
                 className="w-8 h-8 rounded-lg bg-forge-surfaceLow border border-forge-border flex items-center justify-center hover:bg-forge-surfaceHigh"
@@ -3440,7 +3470,7 @@ self.addEventListener('fetch', e => {
       {/* Tab Context Menu */}
       {tabContextMenu && (
         <div
-          className="fixed bg-forge-surface border border-forge-border rounded-lg shadow-xl z-50 min-w-48"
+          className="fixed bg-forge-surface border border-forge-border rounded-lg shadow-xl z-50 min-w-[192px]"
           style={{ left: tabContextMenu.x, top: tabContextMenu.y }}
           onClick={() => setTabContextMenu(null)}
         >
@@ -3451,7 +3481,7 @@ self.addEventListener('fetch', e => {
             }}
             className="w-full text-left px-4 py-2 text-sm hover:bg-forge-surfaceLow"
           >
-            {pinnedTabs.includes(tabContextMenu.tab) ? '📌 Unpin Tab' : '📌 Pin Tab'}
+            {pinnedTabs.includes(tabContextMenu.tab) ? <><Pin size={12} aria-hidden="true" /> Unpin Tab</> : <><Pin size={12} aria-hidden="true" /> Pin Tab</>}
           </button>
           <button
             onClick={() => {
