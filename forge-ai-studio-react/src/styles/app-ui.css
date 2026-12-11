@@ -307,12 +307,16 @@ h1, h2, h3, h4, h5, .display {
   align-items: center;
   gap: 8px;
   min-width: 0;
+  overflow: hidden;
   font-size: 13px;
   color: var(--vx-muted);
   white-space: nowrap;
 }
 
 .tb-crumbs strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 14px;
   font-weight: 600;
   color: var(--vx-text);
@@ -1198,6 +1202,7 @@ html.light .image-preview { background: #eef3fa; }
 @media (max-width: 1200px) {
   :root { --vx-sidebar-w: 220px; }
   .app-page { padding: 24px; }
+  .tb-search { width: 250px; }
   .tools-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dash-grid { grid-template-columns: minmax(0, 1fr); }
