@@ -5,11 +5,13 @@ import {
   Check,
   Clock3,
   Code2,
+  Copy,
   Image as ImageIcon,
   MessageCircle,
   Mic,
   Paperclip,
   Plus,
+  RotateCcw,
   Search,
   Sparkles,
   Square,
@@ -278,6 +280,17 @@ function HistoryPanel({
   )
 }
 
+function messageText(content) {
+  if (Array.isArray(content)) {
+    return content
+      .filter((part) => part?.type === 'text')
+      .map((part) => part.text)
+      .join('\n')
+      .trim()
+  }
+  return String(content ?? '').trim()
+}
+
 export function Chat({ setCurrentPage: _setCurrentPage, username }) {
   const [messages, setMessages] = useState(() => readStoredMessages() || [{ role: 'assistant', content: WELCOME_MESSAGE }])
   const [input, setInput] = useState('')
@@ -291,6 +304,8 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
   const [sessions, setSessions] = useState(readSessions)
   const [sessionQuery, setSessionQuery] = useState('')
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [copiedIndex, setCopiedIndex] = useState(-1)
+  const [thinkingSeconds, setThinkingSeconds] = useState(0)
 
   const recognitionRef = useRef(null)
   const fileInputRef = useRef(null)
@@ -361,6 +376,28 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
     element.scrollTop = element.scrollHeight
   }, [messages, streamingMessage, isTyping, isStreaming])
 
+  useEffect(() => {
+    const textarea = composerRef.current
+    if (!textarea) return
+    textarea.style.height = 'auto'
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 168)}px`
+  }, [input])
+
+  useEffect(() => {
+    if (!isTyping) {
+      setThinkingSeconds(0)
+      return undefined
+    }
+    const timer = window.setInterval(() => setThinkingSeconds((value) => value + 1), 1000)
+    return () => window.clearInterval(timer)
+  }, [isTyping])
+
+  useEffect(() => {
+    if (copiedIndex < 0) return undefined
+    const timer = window.setTimeout(() => setCopiedIndex(-1), 1600)
+    return () => window.clearTimeout(timer)
+  }, [copiedIndex])
+
   // -------------------------------------------------------------- sessions
 
   const archiveCurrent = (list = sessions) => {
@@ -426,8 +463,14 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
     requestAnimationFrame(reveal)
   })
 
-  const handleSend = async () => {
-    const userText = input.trim()
+  const handleSend = async (options) => {
+    const overrideText = typeof options === 'string'
+      ? options
+      : (options && typeof options === 'object' && typeof options.text === 'string' ? options.text : null)
+    const baseMessages = options && typeof options === 'object' && Array.isArray(options.baseMessages)
+      ? options.baseMessages
+      : messages
+    const userText = (overrideText ?? input).trim()
     if ((!userText && attachedFileList.length === 0) || isTyping || isStreaming) return
 
     setIsTyping(true)
@@ -467,7 +510,7 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
       const messageContent = imageParts.length
         ? [...(userText ? [{ type: 'text', text: userText }] : [{ type: 'text', text: 'Describe the attached image.' }]), ...imageParts]
         : userText
-      const nextMessages = [...messages, { role: 'user', content: messageContent }]
+      const nextMessages = [...baseMessages, { role: 'user', content: messageContent }]
       setMessages(nextMessages)
       setInput('')
       setAttachedFileList([])
@@ -521,6 +564,55 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
     } finally {
       setIsTyping(false)
     }
+  }
+
+  const copyMessage = async (message) => {
+    const text = messageText(message.content)
+    if (!text) return
+    const markCopied = () => setCopiedIndex(messages.indexOf(message))
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text)
+        markCopied()
+        return
+      }
+      throw new Error('Clipboard API unavailable')
+    } catch {
+      // Older browsers and non-secure origins: fall back to a temporary field.
+      try {
+        const field = document.createElement('textarea')
+        field.value = text
+        field.setAttribute('readonly', '')
+        field.style.position = 'fixed'
+        field.style.top = '-1000px'
+        field.style.opacity = '0'
+        document.body.appendChild(field)
+        field.select()
+        document.execCommand('copy')
+        field.remove()
+        markCopied()
+      } catch {
+        /* Copying is a convenience; the text stays selectable either way. */
+      }
+    }
+  }
+
+  const regenerateReply = (index) => {
+    if (busy) return
+    let userIndex = -1
+    for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
+      if (messages[cursor].role === 'user') {
+        userIndex = cursor
+        break
+      }
+    }
+    if (userIndex < 0) return
+    const prompt = messageText(messages[userIndex].content)
+    if (!prompt) return
+    const baseMessages = messages.slice(0, userIndex)
+    setMessages(baseMessages)
+    setInput(prompt)
+    handleSend({ text: prompt, baseMessages })
   }
 
   const startNewChat = () => {
@@ -627,7 +719,7 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
           </div>
         </div>
 
-        <div className="chat-scroll">
+        <div className="chat-scroll" role="log" aria-live={busy ? 'off' : 'polite'} aria-relevant="additions">
           <div className="chat-thread">
             {messages.map((message, index) => (
               <div key={index} className={`msg-row ${message.role === 'user' ? 'is-user' : ''} chat-bubble-enter`}>
@@ -637,6 +729,29 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
                 <div className="msg-body">
                   {message.role !== 'user' && <div className="msg-name">VUX AI</div>}
                   <div className="msg-text">{renderMessage(message.content)}</div>
+                  {message.role !== 'user' && messageText(message.content) && (
+                    <div className="msg-actions">
+                      <button
+                        type="button"
+                        className="msg-action"
+                        onClick={() => copyMessage(message)}
+                        aria-label="Copy this answer"
+                      >
+                        {copiedIndex === index ? <Check size={12} /> : <Copy size={12} />}
+                        {copiedIndex === index ? 'Copied' : 'Copy'}
+                      </button>
+                      <button
+                        type="button"
+                        className="msg-action"
+                        onClick={() => regenerateReply(index)}
+                        disabled={busy}
+                        aria-label="Regenerate this answer"
+                      >
+                        <RotateCcw size={12} />
+                        Regenerate
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -686,7 +801,9 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
                   <div className="msg-name">VUX AI</div>
                   <div className="chat-typing" role="status" aria-label="VUX AI is thinking">
                     <i /><i /><i />
-                    <span style={{ marginLeft: 6, fontSize: 11.5, color: 'var(--vx-muted)' }}>Thinking</span>
+                    <span style={{ marginLeft: 6, fontSize: 11.5, color: 'var(--vx-muted)' }}>
+                      {thinkingSeconds > 0 ? `Thinking · ${thinkingSeconds}s` : 'Thinking…'}
+                    </span>
                   </div>
                 </div>
               </div>

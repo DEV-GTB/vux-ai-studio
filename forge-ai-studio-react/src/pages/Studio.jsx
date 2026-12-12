@@ -2124,13 +2124,17 @@ self.addEventListener('fetch', e => {
   return (
     <div className="h-full flex flex-col bg-forge-bg text-forge-text overflow-hidden">
       {/* Top Menu Bar */}
-      <header className="flex items-center justify-between gap-3 px-3 py-2 border-b border-forge-border bg-forge-surface text-xs">
-        <div className="flex items-center gap-2 min-w-0">
+      <header className="flex h-[60px] shrink-0 items-center justify-between gap-3 border-b border-forge-border bg-forge-surface px-4 text-xs">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button onClick={toggleMobileMenu} className="lg:hidden p-1.5 hover:bg-forge-surfaceLow rounded" aria-label="Toggle workspace sidebar">
             <MenuIcon size={16} />
           </button>
           <span className="font-display font-bold text-forge-primary text-sm">VUX</span>
           <span className="hidden sm:inline text-forge-textMuted">Studio</span>
+          <span className="hidden lg:flex items-center gap-1.5 min-w-0 border-l border-forge-border pl-2.5 text-[11px] text-forge-textMuted">
+            <span className={`h-1.5 w-1.5 rounded-full ${/unavailable|failed|error/i.test(workspaceStatus) ? 'bg-forge-warning' : 'bg-forge-success'}`} aria-hidden="true" />
+            <span className="truncate max-w-[210px]" title={workspaceStatus}>{workspaceStatus}</span>
+          </span>
         </div>
         <div className="flex items-center gap-2">
           <select 
@@ -2156,6 +2160,19 @@ self.addEventListener('fetch', e => {
           >
             Vibe
           </button>
+          <button
+            type="button"
+            onClick={() => setPreviewVisible(!previewVisible)}
+            className={`hidden md:inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs ${
+              previewVisible
+                ? 'border-forge-primary/60 bg-forge-primary/10 text-forge-primary'
+                : 'border-forge-border hover:bg-forge-surfaceLow'
+            }`}
+            aria-pressed={previewVisible}
+            title="Toggle the live preview panel"
+          >
+            <Play size={12} aria-hidden="true" /> Preview
+          </button>
           <WorkspaceModeMenu compact={effectiveMode === 'mobile'} />
         </div>
       </header>
@@ -2172,7 +2189,7 @@ self.addEventListener('fetch', e => {
 
         {/* Sidebar */}
         {sidebarVisible && (
-          <aside className="w-[256px] min-h-0 bg-forge-surface border-r border-forge-border flex flex-col flex-shrink-0 overflow-hidden">
+          <aside className="w-[260px] min-h-0 bg-forge-surface border-r border-forge-border flex flex-col flex-shrink-0 overflow-hidden">
             {activeActivity === 'explorer' && (
               <div className="flex-1 flex flex-col overflow-hidden">
                 <div className="flex items-center justify-between px-3 py-2 border-b border-forge-border">
@@ -2813,14 +2830,14 @@ self.addEventListener('fetch', e => {
           {bottomPanelVisible && (
             <div className="h-48 border-t border-forge-border flex flex-col bg-forge-surface">
               {/* Panel Tabs */}
-              <div className="flex items-center border-b border-forge-border bg-forge-surfaceLow">
+              <div className="flex items-center border-b border-forge-border bg-forge-surfaceLow min-w-0 overflow-x-auto">
                 {bottomPanelTabs.map(tab => {
                   const TabIcon = tab.icon
                   return (
                   <button
                     key={tab.id}
                     onClick={() => setActiveBottomPanel(tab.id)}
-                    className={`flex items-center gap-2 px-3 py-1 text-xs ${
+                    className={`flex shrink-0 items-center gap-2 whitespace-nowrap px-3 py-1 text-xs ${
                       activeBottomPanel === tab.id ? 'bg-forge-surface text-forge-primary border-t-2 border-forge-primary' : 'hover:bg-forge-surface'
                     }`}
                   >
@@ -2942,7 +2959,7 @@ self.addEventListener('fetch', e => {
 
         {/* AI Panel */}
         {aiPanelVisible && effectiveMode !== 'mobile' && (
-          <aside className="w-[320px] min-h-0 border-l border-forge-border bg-forge-surface flex flex-col flex-shrink-0">
+          <aside className="w-[280px] min-h-0 border-l border-forge-border bg-forge-surface flex flex-col flex-shrink-0">
             <div className="flex items-center justify-between px-3 py-2 border-b border-forge-border">
               <h2 className="text-xs font-semibold tracking-widest">AI ASSISTANT</h2>
               <div className="flex items-center gap-2">
