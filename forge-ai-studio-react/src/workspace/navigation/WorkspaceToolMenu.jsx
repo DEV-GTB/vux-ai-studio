@@ -1,6 +1,8 @@
 import {
   Bot,
   Bug,
+  ChevronsLeft,
+  ChevronsRight,
   Eye,
   FileCode2,
   FlaskConical,
@@ -54,7 +56,9 @@ function ToolIcon({ id }) {
   return <Icon aria-hidden="true" />;
 }
 
-export function WorkspaceToolMenu({ mode, onSelect }) {
+const HIDDEN_MENU_PANELS = new Set(['output', 'problems', 'tests', 'debug']);
+
+export function WorkspaceToolMenu({ mode, onSelect, collapsed = false, onToggleCollapse }) {
   const { activePanel, setActivePanel } = useWorkspace();
 
   const handleSelect = (id) => {
@@ -62,13 +66,29 @@ export function WorkspaceToolMenu({ mode, onSelect }) {
     if (onSelect) onSelect(id);
   };
 
+  const visiblePanels = PANEL_REGISTRY.filter((panel) => !HIDDEN_MENU_PANELS.has(panel.id));
+
   return (
     <nav
       aria-label="Workspace tools"
-      className="workspace-tool-menu"
+      className={`workspace-tool-menu ${collapsed ? 'is-collapsed' : ''}`}
       data-mode={mode}
     >
-      {PANEL_REGISTRY.map((panel) => {
+      <button
+        type="button"
+        className="workspace-tool-menu-item workspace-tool-menu-toggle"
+        onClick={onToggleCollapse}
+        title={collapsed ? 'Open side menu' : 'Close side menu'}
+        aria-label={collapsed ? 'Open side menu' : 'Close side menu'}
+        aria-expanded={!collapsed}
+      >
+        <span aria-hidden="true" className="workspace-tool-menu-icon">
+          {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
+        </span>
+        {!collapsed && <span className="workspace-tool-menu-label">Menu</span>}
+      </button>
+
+      {!collapsed && visiblePanels.map((panel) => {
         const isActive = activePanel === panel.id;
         return (
           <button
@@ -77,7 +97,7 @@ export function WorkspaceToolMenu({ mode, onSelect }) {
             onClick={() => handleSelect(panel.id)}
             className={`workspace-tool-menu-item ${isActive ? 'is-active' : ''}`}
             aria-current={isActive ? 'true' : undefined}
-            title={`${panel.label} — ${panel.description}`}
+            title={`${panel.label} - ${panel.description}`}
           >
             <span aria-hidden="true" className="workspace-tool-menu-icon"><ToolIcon id={panel.id} /></span>
             <span className="workspace-tool-menu-label">{panel.label}</span>

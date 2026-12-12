@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, useRef } from 'react'
-import { Brain, Braces, Bug, Cloud, Download, File, FileCode2, FilePlus2, FileText, Flame, FlaskConical, Folder, FolderOpen, FolderPlus, Globe, Image as ImageIcon, Menu as MenuIcon, Monitor, Moon, Palette, Pencil, Pin, Play, Rocket, Search, Smartphone, Sparkles, SquareTerminal, Sun, Tablet, Trash2, TriangleAlert, Upload, Wrench } from 'lucide-react'
+import { Brain, Braces, Bug, Cloud, Download, Eye, File, FileCode2, FilePlus2, FileText, Flame, FlaskConical, Folder, FolderOpen, FolderPlus, Globe, Image as ImageIcon, Menu as MenuIcon, Monitor, Moon, Palette, Pencil, Pin, Play, Rocket, Search, Smartphone, Sparkles, SquareTerminal, Sun, Tablet, Trash2, TriangleAlert, Upload, Wrench } from 'lucide-react'
 import Editor from '@monaco-editor/react'
 import { apiUrl } from '../lib/api.js'
+import { createZip, downloadBlob } from '../lib/zip.js'
 import { WorkspaceProvider, useWorkspace } from '../workspace/WorkspaceContext.jsx'
 import { WorkspaceModeProvider, useWorkspaceMode } from '../workspace/WorkspaceModeContext.jsx'
 import { useWorkspaceWidth } from '../workspace/useWorkspaceWidth.js'
@@ -163,7 +164,8 @@ function isSafeWorkspaceFileName(name) {
 }
 
 async function requestWorkspace(endpoint, method = 'GET', body) {
-  const response = await fetch(apiUrl(`/api/workspace${endpoint}`), {
+  const route = !endpoint || endpoint === '/' ? '' : endpoint
+  const response = await fetch(apiUrl(`/api/workspace${route}`), {
     method,
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
@@ -258,11 +260,51 @@ const PANEL_TO_BOTTOM_TAB = {
 function StudioWorkspace({ username }) {
   // Layout state
   const [sidebarVisible, setSidebarVisible] = useState(true)
+  const [toolMenuCollapsed, setToolMenuCollapsed] = useState(false)
   const [activeActivity, setActiveActivity] = useState('explorer')
   const [bottomPanelVisible, setBottomPanelVisible] = useState(true)
   const [activeBottomPanel, setActiveBottomPanel] = useState('terminal')
   const [previewVisible, setPreviewVisible] = useState(false)
   const [aiPanelVisible, setAiPanelVisible] = useState(true)
+  const [explorerWidth, setExplorerWidth] = useState(260)
+  const [aiPanelWidth, setAiPanelWidth] = useState(280)
+  const [previewWidthPct, setPreviewWidthPct] = useState(50)
+  const [terminalHeight, setTerminalHeight] = useState(220)
+
+  const startResize = (kind, event) => {
+    event.preventDefault()
+    const startX = event.clientX
+    const startY = event.clientY
+    const startExplorer = explorerWidth
+    const startAi = aiPanelWidth
+    const startPreview = previewWidthPct
+    const startTerminal = terminalHeight
+    const container = event.currentTarget.parentElement
+    const rect = container?.getBoundingClientRect()
+    const onMove = (moveEvent) => {
+      if (kind === 'explorer') {
+        setExplorerWidth(Math.min(560, Math.max(180, startExplorer + (moveEvent.clientX - startX))))
+      } else if (kind === 'ai') {
+        setAiPanelWidth(Math.min(620, Math.max(220, startAi - (moveEvent.clientX - startX))))
+      } else if (kind === 'preview') {
+        const width = rect?.width || 1
+        const deltaPct = ((moveEvent.clientX - startX) / width) * 100
+        setPreviewWidthPct(Math.min(75, Math.max(25, startPreview - deltaPct)))
+      } else if (kind === 'terminal') {
+        setTerminalHeight(Math.min(560, Math.max(120, startTerminal - (moveEvent.clientY - startY))))
+      }
+    }
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+    }
+    document.body.style.cursor = kind === 'terminal' ? 'row-resize' : 'col-resize'
+    document.body.style.userSelect = 'none'
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+  }
   // Adaptive workspace state
   const { effectiveMode } = useWorkspaceMode()
   const { activePanel } = useWorkspace()
@@ -305,6 +347,12 @@ function StudioWorkspace({ username }) {
       setSidebarVisible(false)
     }
   }, [effectiveMode, activePanel])
+
+  // On tablets the assistant panel would squeeze the editor, so it starts
+  // closed and can be opened from the AI Assistant tool when needed.
+  useEffect(() => {
+    if (effectiveMode === 'tablet') setAiPanelVisible(false)
+  }, [effectiveMode])
   const [workspaceStatus, setWorkspaceStatus] = useState('Loading local workspace')
   const saveEditorRef = useRef(null)
 
@@ -904,9 +952,13 @@ self.addEventListener('fetch', e => {
       }
       loadProjectsFromBrowser().then((saved) => {
         if (!active || !saved?.length) return
-        const restoredFiles = saved[0].files || {}
+        // Prefer the newest project that actually has files; a freshly created
+        // empty project should not hide the work the user already has.
+        const restored = saved.find((item) => item?.files && Object.keys(item.files).length)
+        if (!restored) return
+        const restoredFiles = restored.files
         const firstFile = Object.keys(restoredFiles).sort((left, right) => left.localeCompare(right))[0] || ''
-        setProjects([{ name: saved[0].name || 'Restored project', files: restoredFiles }])
+        setProjects([{ name: restored.name || 'Restored project', files: restoredFiles }])
         setProjectIndex(0)
         setActiveTab(firstFile)
         setOpenTabs(firstFile ? [firstFile] : [])
@@ -1479,24 +1531,11 @@ self.addEventListener('fetch', e => {
 
   const downloadWorkspaceZip = async () => {
     try {
-      const response = await fetch(apiUrl('/api/workspace/zip'), {
-        method: 'POST',
-      })
-      if (!response.ok) throw new Error('Failed to create zip')
-      const contentType = response.headers.get('content-type') || ''
-      if (contentType.includes('application/json')) {
-        const result = await response.json().catch(() => ({}))
-        throw new Error(result.error || 'Zip download is unavailable in the preview')
-      }
-      const blob = await response.blob()
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'vux-workspace.zip'
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      URL.revokeObjectURL(url)
+      const files = Object.entries(project.files)
+      if (!files.length) throw new Error('The workspace has no files yet')
+      const blob = createZip(files)
+      const name = (project.name || 'vux-workspace').replace(/[^a-z0-9._-]+/gi, '-').replace(/^-+|-+$/g, '') || 'vux-workspace'
+      downloadBlob(blob, `${name}.zip`)
       setWorkspaceStatus('Downloaded workspace as ZIP')
     } catch (error) {
       setTerminalHistory((current) => [...current, { type: 'error', text: `Zip download failed: ${error.message}` }])
@@ -1565,8 +1604,20 @@ self.addEventListener('fetch', e => {
     const htmlWithScript = html.includes('</body>') ? html.replace('</body>', elementToCodeScript + '</body>') : html + elementToCodeScript
     const blob = new Blob([htmlWithScript], { type: 'text/html' })
     const url = URL.createObjectURL(blob)
-    setPreviewUrl(url)
+    setPreviewUrl((current) => {
+      if (current && current !== url) URL.revokeObjectURL(current)
+      return url
+    })
     setPreviewVisible(true)
+  }
+
+  const togglePreview = () => {
+    if (previewVisible) {
+      setPreviewVisible(false)
+      return
+    }
+    if (canPreview) openPreview()
+    else setPreviewVisible(true)
   }
 
   // Listen for element selection messages from preview iframe
@@ -2114,11 +2165,9 @@ self.addEventListener('fetch', e => {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [showCommandPalette, commandPaletteIndex, filteredCommands])
 
-  // Mobile menu toggle
+  // Sidebar/explorer toggle
   const toggleMobileMenu = () => {
-    if (isMobile) {
-      setSidebarVisible(!sidebarVisible)
-    }
+    setSidebarVisible((value) => !value)
   }
 
   return (
@@ -2126,7 +2175,7 @@ self.addEventListener('fetch', e => {
       {/* Top Menu Bar */}
       <header className="flex h-[60px] shrink-0 items-center justify-between gap-3 border-b border-forge-border bg-forge-surface px-4 text-xs">
         <div className="flex items-center gap-2.5 min-w-0">
-          <button onClick={toggleMobileMenu} className="lg:hidden p-1.5 hover:bg-forge-surfaceLow rounded" aria-label="Toggle workspace sidebar">
+          <button onClick={toggleMobileMenu} className="p-1.5 hover:bg-forge-surfaceLow rounded text-forge-textMuted hover:text-forge-text" aria-label={sidebarVisible ? 'Close file panel' : 'Open file panel'} title={sidebarVisible ? 'Close file panel' : 'Open file panel'}>
             <MenuIcon size={16} />
           </button>
           <span className="font-display font-bold text-forge-primary text-sm">VUX</span>
@@ -2148,21 +2197,21 @@ self.addEventListener('fetch', e => {
                 setOpenTabs([firstFile])
               }
             }} 
-            className="bg-forge-surfaceLow border border-forge-border rounded px-2 py-1 text-xs"
+            className="max-w-[130px] sm:max-w-[190px] truncate bg-forge-surfaceLow border border-forge-border rounded px-2 py-1 text-xs"
           >
             {projects.map((item, index) => <option key={`${item.name}-${index}`} value={index}>{item.name}</option>)}
           </select>
           <button onClick={createProject} className="rounded bg-forge-primary px-2.5 py-1.5 text-xs font-semibold text-black">+ Project</button>
           <button
             onClick={() => generateOneClickVibe()}
-            className="rounded bg-forge-gradient px-3 py-1.5 text-xs font-semibold text-black"
+            className="hidden lg:inline-flex rounded bg-forge-gradient px-3 py-1.5 text-xs font-semibold text-black"
             title="One-Click Vibe — AI creates hero image, music, and starter files"
           >
             Vibe
           </button>
           <button
             type="button"
-            onClick={() => setPreviewVisible(!previewVisible)}
+            onClick={() => togglePreview()}
             className={`hidden md:inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs ${
               previewVisible
                 ? 'border-forge-primary/60 bg-forge-primary/10 text-forge-primary'
@@ -2173,15 +2222,17 @@ self.addEventListener('fetch', e => {
           >
             <Play size={12} aria-hidden="true" /> Preview
           </button>
-          <WorkspaceModeMenu compact={effectiveMode === 'mobile'} />
+          <WorkspaceModeMenu compact={effectiveMode !== 'desktop'} />
         </div>
       </header>
 
       {/* Main IDE Layout */}
-      <div className="flex-1 flex overflow-hidden min-h-0">
+      <div className="relative flex-1 flex overflow-hidden min-h-0">
         {/* Workspace tool menu — every tool has its own entry. */}
         <WorkspaceToolMenu
           mode={effectiveMode}
+          collapsed={toolMenuCollapsed}
+          onToggleCollapse={() => setToolMenuCollapsed((v) => !v)}
           onSelect={() => {
             if (effectiveMode === 'mobile') setMoreDrawerOpen(false)
           }}
@@ -2189,7 +2240,7 @@ self.addEventListener('fetch', e => {
 
         {/* Sidebar */}
         {sidebarVisible && (
-          <aside className="w-[260px] min-h-0 bg-forge-surface border-r border-forge-border flex flex-col flex-shrink-0 overflow-hidden">
+          <aside className="min-h-0 bg-forge-surface border-r border-forge-border flex flex-col flex-shrink-0 overflow-hidden" style={{ width: explorerWidth, minWidth: 180, maxWidth: 560 }}>
             {activeActivity === 'explorer' && (
               <div className="flex-1 flex flex-col overflow-hidden">
                 <div className="flex items-center justify-between px-3 py-2 border-b border-forge-border">
@@ -2538,6 +2589,14 @@ self.addEventListener('fetch', e => {
             )}
           </aside>
         )}
+        {sidebarVisible && (
+          <div
+            className="studio-resize-handle studio-resize-handle-x"
+            onMouseDown={(event) => startResize('explorer', event)}
+            title="Drag to resize file tree"
+            aria-hidden="true"
+          />
+        )}
 
         {/* Main Editor Area */}
         <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
@@ -2593,9 +2652,9 @@ self.addEventListener('fetch', e => {
           </div>
 
           {/* Editor and Preview Split */}
-          <div className="flex-1 flex overflow-hidden">
+          <div className="flex-1 flex overflow-hidden min-w-0">
             {/* Code Editor */}
-            <div className={`flex-1 flex flex-col min-w-0 ${previewVisible ? 'w-1/2' : 'w-full'}`}>
+            <div className="flex flex-col min-w-0 overflow-hidden" style={{ width: previewVisible ? `${100 - previewWidthPct}%` : '100%' }}>
               <div className="flex items-center justify-between gap-2 px-3 py-1 border-b border-forge-border bg-forge-surfaceLow text-xs min-w-0">
                 <span className="truncate min-w-0">{activeTab || 'No file selected'}</span>
                 <div className="flex items-center gap-1 shrink-0 overflow-x-auto">
@@ -2609,7 +2668,7 @@ self.addEventListener('fetch', e => {
                   )}
                   <button
                     onClick={() => setShowCommandPalette(true)}
-                    className="hover:bg-forge-surfaceHigh px-2 py-1 rounded"
+                    className="hidden md:inline-flex hover:bg-forge-surfaceHigh px-2 py-1 rounded"
                     title="Command Palette (Ctrl+Shift+P)"
                     aria-label="Open command palette"
                   >
@@ -2623,8 +2682,9 @@ self.addEventListener('fetch', e => {
                   >
                     <Search size={13} />
                   </button>
-                  <button onClick={() => setPreviewVisible(!previewVisible)} className="hover:bg-forge-surfaceHigh px-2 py-1 rounded whitespace-nowrap">
-                    {previewVisible ? 'Close Preview' : 'Open Preview'}
+                  <button onClick={() => togglePreview()} disabled={!activeTab} className="hover:bg-forge-surfaceHigh px-2 py-1 rounded whitespace-nowrap inline-flex items-center gap-1.5 disabled:opacity-40" title={previewVisible ? 'Close Preview' : 'Open Preview'}>
+                    <Eye size={13} aria-hidden="true" />
+                    <span className="hidden lg:inline">{previewVisible ? 'Close Preview' : 'Open Preview'}</span>
                   </button>
                 </div>
               </div>
@@ -2774,16 +2834,24 @@ self.addEventListener('fetch', e => {
 
             {/* Preview Panel */}
             {previewVisible && (
-              <div className="w-1/2 border-l border-forge-border flex flex-col bg-forge-surface">
-                <div className="flex items-center justify-between px-3 py-1 border-b border-forge-border">
-                  <span className="text-xs font-semibold">PREVIEW</span>
-                  <div className="flex items-center gap-2">
+              <div
+                className="studio-resize-handle studio-resize-handle-x"
+                onMouseDown={(event) => startResize('preview', event)}
+                title="Drag to resize preview"
+                aria-hidden="true"
+              />
+            )}
+            {previewVisible && (
+              <div className="border-l border-forge-border flex flex-col bg-forge-surface min-w-0 overflow-hidden" style={{ width: `${previewWidthPct}%` }}>
+                <div className="flex min-w-0 items-center justify-between gap-2 overflow-x-auto px-2.5 py-1 border-b border-forge-border">
+                  <span className="text-[10px] font-semibold tracking-wider shrink-0">PREVIEW</span>
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <div className="flex bg-forge-surfaceLow rounded border border-forge-border">
                       {['desktop', 'tablet', 'mobile'].map(device => (
                         <button
                           key={device}
                           onClick={() => setPreviewDevice(device)}
-                          className={`px-2 py-1 text-xs rounded ${previewDevice === device ? 'bg-forge-primary text-black' : 'hover:bg-forge-surfaceHigh'}`}
+                          className={`px-1.5 py-1 text-xs rounded ${previewDevice === device ? 'bg-forge-primary text-black' : 'hover:bg-forge-surfaceHigh'}`}
                           aria-label={`${device} preview`}
                           title={`${device} preview`}
                         >
@@ -2791,10 +2859,10 @@ self.addEventListener('fetch', e => {
                         </button>
                       ))}
                     </div>
-                    <button onClick={openPreview} className="hover:bg-forge-surfaceLow px-2 py-1 rounded text-xs">
-                      ↻ Refresh
+                    <button onClick={openPreview} disabled={!canPreview} className="hover:bg-forge-surfaceLow px-1.5 py-1 rounded text-xs disabled:opacity-40" aria-label="Refresh preview" title="Refresh preview">
+                      ↻
                     </button>
-                    <button onClick={() => setPreviewVisible(false)} className="hover:bg-forge-surfaceLow px-2 py-1 rounded text-xs">
+                    <button onClick={() => setPreviewVisible(false)} className="hover:bg-forge-surfaceLow px-1.5 py-1 rounded text-xs" aria-label="Close preview" title="Close preview">
                       ×
                     </button>
                   </div>
@@ -2817,8 +2885,8 @@ self.addEventListener('fetch', e => {
                   ) : (
                     <div className="flex flex-col items-center justify-center h-full text-gray-500 text-sm">
                       <div className="mb-2 text-forge-textDim"><Monitor size={36} aria-hidden="true" /></div>
-                      <div>Click "Open Preview" to see your website</div>
-                      <div className="text-xs mt-2 text-gray-400">Supports desktop, tablet, and mobile views</div>
+                      <div>Open an HTML file to preview your site</div>
+                      <div className="text-xs mt-2 text-gray-400">Use ↻ to refresh after edits</div>
                     </div>
                   )}
                 </div>
@@ -2828,7 +2896,15 @@ self.addEventListener('fetch', e => {
 
           {/* Bottom Panel */}
           {bottomPanelVisible && (
-            <div className="h-48 border-t border-forge-border flex flex-col bg-forge-surface">
+            <div
+              className="studio-resize-handle studio-resize-handle-y"
+              onMouseDown={(event) => startResize('terminal', event)}
+              title="Drag to resize terminal"
+              aria-hidden="true"
+            />
+          )}
+          {bottomPanelVisible && (
+            <div className="border-t border-forge-border flex flex-col bg-forge-surface shrink-0" style={{ height: terminalHeight, minHeight: 120, maxHeight: 560 }}>
               {/* Panel Tabs */}
               <div className="flex items-center border-b border-forge-border bg-forge-surfaceLow min-w-0 overflow-x-auto">
                 {bottomPanelTabs.map(tab => {
@@ -2959,7 +3035,17 @@ self.addEventListener('fetch', e => {
 
         {/* AI Panel */}
         {aiPanelVisible && effectiveMode !== 'mobile' && (
-          <aside className="w-[280px] min-h-0 border-l border-forge-border bg-forge-surface flex flex-col flex-shrink-0">
+          <div
+            className="studio-resize-handle studio-resize-handle-x"
+            onMouseDown={(event) => startResize('ai', event)}
+            title="Drag to resize AI panel"
+            aria-hidden="true"
+          />
+        )}
+        {aiPanelVisible && effectiveMode !== 'mobile' && (
+          <aside className={`min-h-0 border-l border-forge-border bg-forge-surface flex flex-col flex-shrink-0 overflow-hidden ${
+            effectiveMode === 'tablet' ? 'absolute right-0 top-0 bottom-0 z-30 shadow-2xl' : ''
+          }`} style={{ width: aiPanelWidth, minWidth: 220, maxWidth: 620 }}>
             <div className="flex items-center justify-between px-3 py-2 border-b border-forge-border">
               <h2 className="text-xs font-semibold tracking-widest">AI ASSISTANT</h2>
               <div className="flex items-center gap-2">

@@ -157,11 +157,18 @@ function App() {
     }
     return true
   })
-  const [theme, setTheme] = useState(() => localStorage.getItem('vux_theme') || 'dark')
+  const [theme, setTheme] = useState(() => {
+    const saved = localStorage.getItem('vux_theme') || 'dark'
+    return ['dark', 'light', 'rose', 'violet'].includes(saved) ? saved : 'dark'
+  })
 
   useEffect(() => {
-    document.documentElement.classList.remove('dark', 'light')
-    document.documentElement.classList.add(theme)
+    document.documentElement.classList.remove('dark', 'light', 'theme-rose', 'theme-violet')
+    if (theme === 'rose' || theme === 'violet') {
+      document.documentElement.classList.add('dark', `theme-${theme}`)
+    } else {
+      document.documentElement.classList.add(theme)
+    }
     localStorage.setItem('vux_theme', theme)
   }, [theme])
 
@@ -212,6 +219,9 @@ function App() {
   }
 
   const toggleTheme = () => setTheme((value) => (value === 'dark' ? 'light' : 'dark'))
+  const setThemeValue = (value) => {
+    if (['dark', 'light', 'rose', 'violet'].includes(value)) setTheme(value)
+  }
 
   const renderPage = () => {
     if (!isAuthenticated) {
@@ -245,7 +255,7 @@ function App() {
       case 'image': return <Image setCurrentPage={setCurrentPage} username={username} />
       case 'object3d': return <Object3D setCurrentPage={setCurrentPage} username={username} />
       case 'vision': return <Vision setCurrentPage={setCurrentPage} username={username} />
-      case 'settings': return <Settings setCurrentPage={setCurrentPage} username={username} theme={theme} onToggleTheme={toggleTheme} />
+      case 'settings': return <Settings setCurrentPage={setCurrentPage} username={username} theme={theme} onToggleTheme={toggleTheme} onSetTheme={setThemeValue} />
       case 'help': return <Help setCurrentPage={setCurrentPage} username={username} />
       case 'terms': return <Terms onBack={() => setCurrentPage('home')} />
       case 'auth': return <AuthPage onSuccess={(value) => handleUsernameContinue(value, 'Fast launch')} />
@@ -263,6 +273,7 @@ function App() {
       username={username}
       theme={theme}
       onToggleTheme={toggleTheme}
+      onSetTheme={setThemeValue}
       onLogout={handleLogout}
     >
       <Suspense fallback={<PageLoader />}>{renderPage()}</Suspense>

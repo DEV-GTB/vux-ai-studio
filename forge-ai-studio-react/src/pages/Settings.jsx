@@ -79,7 +79,7 @@ function Row({ title, desc, children }) {
   )
 }
 
-export function Settings({ setCurrentPage: _setCurrentPage, username, theme = 'dark', onToggleTheme }) {
+export function Settings({ setCurrentPage: _setCurrentPage, username, theme = 'dark', onToggleTheme, onSetTheme }) {
   const [activeSection, setActiveSection] = useState('general')
   const [prefs, setPrefs] = useState(readPrefs)
   const [health, setHealth] = useState(null)
@@ -241,18 +241,24 @@ export function Settings({ setCurrentPage: _setCurrentPage, username, theme = 'd
             <>
               <section className="panel settings-card">
                 <h2>Theme</h2>
-                <p>VUX AI is built dark-first, with a light theme for daylight work.</p>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12, marginTop: 16 }}>
+                <p>Choose a look for the whole workspace. Your choice is saved on this device.</p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12, marginTop: 16 }}>
                   {[
-                    { id: 'dark', title: 'Dark', desc: 'Deep navy with cyan and violet accents.' },
-                    { id: 'light', title: 'Light', desc: 'Soft daylight surfaces with the same accents.' },
+                    { id: 'dark', title: 'Dark', desc: 'Deep navy with cyan and violet accents.', preview: 'linear-gradient(135deg, #0e1728, #1b2c45)' },
+                    { id: 'light', title: 'Light', desc: 'Soft daylight surfaces with the same accents.', preview: 'linear-gradient(135deg, #ffffff, #e8eef7)' },
+                    { id: 'rose', title: 'Rose', desc: 'Warm plum with pink and lilac accents.', preview: 'linear-gradient(135deg, #2a1725, #5a324d)' },
+                    { id: 'violet', title: 'Violet', desc: 'Indigo workspace with violet and sky accents.', preview: 'linear-gradient(135deg, #1f1a38, #4a3f7a)' },
                   ].map((option) => {
                     const active = theme === option.id
                     return (
                       <button
                         key={option.id}
                         type="button"
-                        onClick={() => { if (!active) onToggleTheme?.() }}
+                        onClick={() => {
+                          if (active) return
+                          if (onSetTheme) onSetTheme(option.id)
+                          else onToggleTheme?.()
+                        }}
                         style={{
                           padding: 14,
                           borderRadius: 12,
@@ -264,7 +270,7 @@ export function Settings({ setCurrentPage: _setCurrentPage, username, theme = 'd
                         }}
                         aria-pressed={active}
                       >
-                        <span style={{ display: 'block', height: 58, borderRadius: 8, marginBottom: 10, border: '1px solid var(--vx-border)', background: option.id === 'dark' ? 'linear-gradient(135deg, #0e1728, #16243a)' : 'linear-gradient(135deg, #ffffff, #e8eef7)' }} />
+                        <span style={{ display: 'block', height: 58, borderRadius: 8, marginBottom: 10, border: '1px solid var(--vx-border)', background: option.preview }} />
                         <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5, fontWeight: 600 }}>
                           {option.title} {active && <Check size={14} style={{ color: 'var(--vx-cyan)' }} />}
                         </span>

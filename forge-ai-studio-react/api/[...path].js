@@ -362,7 +362,7 @@ export default async function handler(req, res) {
       return await handle3d(req, res, false);
     }
 
-    if (path === '/3d/image-to-3d' || path === '/api/3d/image-to-3d') {
+    if (path === '/3d/image-to-3d' || path === '/api/3d/image-to-3d' || path === '/3d-image') {
       if (method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed.' });
       return await handle3d(req, res, true);
     }
@@ -403,7 +403,7 @@ export default async function handler(req, res) {
     // Studio runs its files and project analysis in the browser during the
     // preview. Hosted execution is intentionally unavailable, so the client
     // receives a clear answer instead of a generic 404.
-    if (path === '/project/info' || path === '/api/project/info') {
+    if (path === '/project/info' || path === '/api/project/info' || path === '/project-info') {
       return sendJson(res, 200, {
         type: 'preview',
         framework: null,
@@ -414,7 +414,16 @@ export default async function handler(req, res) {
       });
     }
 
-    if (path.startsWith('/workspace') || path.startsWith('/api/workspace') || path === '/project/fix' || path === '/api/project/fix') {
+    if (
+      path.startsWith('/workspace')
+      || path.startsWith('/api/workspace')
+      || path === '/project/fix'
+      || path === '/api/project/fix'
+      || path === '/project/run'
+      || path === '/api/project/run'
+      || path === '/project-fix'
+      || path === '/project-run'
+    ) {
       return sendJson(res, 200, {
         unavailable: true,
         error: 'Hosted workspace execution is unavailable in the preview. Your project stays in this browser.',
@@ -422,7 +431,7 @@ export default async function handler(req, res) {
       });
     }
 
-    if (path === '/search/web' || path === '/api/search/web') {
+    if (path === '/search/web' || path === '/api/search/web' || path === '/search') {
       const body = readBody(req);
       const query = String(body.query || '').trim();
       if (!query || !hasValue('TAVILY_API_KEY')) return sendJson(res, 200, { results: [] });

@@ -40,6 +40,38 @@ function renderCode(code) {
   })
 }
 
+function CodeBlock({ language, code }) {
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    if (!copied) return undefined
+    const timer = window.setTimeout(() => setCopied(false), 1600)
+    return () => window.clearTimeout(timer)
+  }, [copied])
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code)
+      setCopied(true)
+    } catch {
+      /* Selecting the text still works when the clipboard is unavailable. */
+    }
+  }
+
+  return (
+    <div className="chat-code">
+      <div className="chat-code-head">
+        <span>{language}</span>
+        <button type="button" onClick={copy} aria-label="Copy code">
+          {copied ? <Check size={12} /> : <Copy size={12} />}
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
+      <pre><code>{renderCode(code)}</code></pre>
+    </div>
+  )
+}
+
 function renderInline(text, keyPrefix) {
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, index) => {
     if (part.startsWith('**') && part.endsWith('**')) {
@@ -78,10 +110,7 @@ function renderMessage(content) {
     const language = part.slice(3, firstNewline).trim() || 'code'
     const code = part.slice(firstNewline + 1, -3).replace(/\n$/, '')
     return (
-      <div className="chat-code" key={`code-${index}`}>
-        <div className="chat-code-head">{language}</div>
-        <pre><code>{renderCode(code)}</code></pre>
-      </div>
+      <CodeBlock language={language} code={code} key={`code-${index}`} />
     )
   })
 }
@@ -203,6 +232,7 @@ function HistoryPanel({
   onOpen,
   onDelete,
   active,
+  hasConversation,
 }) {
   const filtered = query.trim()
     ? sessions.filter((session) => session.title.toLowerCase().includes(query.trim().toLowerCase()))
@@ -266,7 +296,7 @@ function HistoryPanel({
           </div>
         ))}
 
-        {!filtered.length && (
+        {!filtered.length && (sessions.length || !hasConversation) && (
           <p style={{ padding: '14px 10px', fontSize: 11.5, lineHeight: 1.5, color: 'var(--vx-muted)' }}>
             {sessions.length ? 'No conversations match that search.' : 'Past conversations will appear here when you start a new chat.'}
           </p>
@@ -687,6 +717,7 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
     onOpen: openSession,
     onDelete: deleteSession,
     active: true,
+    hasConversation,
   }
 
   return (
@@ -721,7 +752,9 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
 
         <div className="chat-scroll" role="log" aria-live={busy ? 'off' : 'polite'} aria-relevant="additions">
           <div className="chat-thread">
-            {messages.map((message, index) => (
+            {messages.map((message, index) => {
+              const hasPromptBefore = messages.slice(0, index).some((item) => item.role === 'user')
+              return (
               <div key={index} className={`msg-row ${message.role === 'user' ? 'is-user' : ''} chat-bubble-enter`}>
                 {message.role !== 'user' && (
                   <span className="msg-avatar" aria-hidden="true"><Sparkles size={14} /></span>
@@ -729,7 +762,7 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
                 <div className="msg-body">
                   {message.role !== 'user' && <div className="msg-name">VUX AI</div>}
                   <div className="msg-text">{renderMessage(message.content)}</div>
-                  {message.role !== 'user' && messageText(message.content) && (
+                  {message.role !== 'user' && hasPromptBefore && messageText(message.content) && (
                     <div className="msg-actions">
                       <button
                         type="button"
@@ -754,7 +787,8 @@ export function Chat({ setCurrentPage: _setCurrentPage, username }) {
                   )}
                 </div>
               </div>
-            ))}
+              )
+            })}
 
             {!hasConversation && (
               <div className="chat-suggestions stagger">

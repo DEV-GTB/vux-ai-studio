@@ -9,6 +9,13 @@
     }
   },
   "rewrites": [
+    { "source": "/api/workspace/", "destination": "/api/workspace" },
+    { "source": "/api/workspace/:rest*", "destination": "/api/workspace" },
+    { "source": "/api/project/info", "destination": "/api/project-info" },
+    { "source": "/api/project/run", "destination": "/api/project-fix" },
+    { "source": "/api/project/:rest*", "destination": "/api/project-fix" },
+    { "source": "/api/3d/image-to-3d", "destination": "/api/3d-image" },
+    { "source": "/api/search/web", "destination": "/api/search" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

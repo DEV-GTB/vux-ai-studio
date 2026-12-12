@@ -55,10 +55,14 @@ export function AppShell({
   username,
   theme,
   onToggleTheme,
+  onSetTheme,
   onLogout,
   children,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try { return localStorage.getItem('vux_sidebar_collapsed') === '1' } catch { return false }
+  })
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [menu, setMenu] = useState('')
@@ -111,6 +115,10 @@ export function AppShell({
     setNotificationOpen(false)
   }, [currentPage])
 
+  useEffect(() => {
+    try { localStorage.setItem('vux_sidebar_collapsed', sidebarCollapsed ? '1' : '0') } catch { /* ignore */ }
+  }, [sidebarCollapsed])
+
   const go = (page) => {
     setPaletteOpen(false)
     setMobileOpen(false)
@@ -124,22 +132,30 @@ export function AppShell({
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       {mobileOpen && <div className="sb-overlay" onClick={() => setMobileOpen(false)} aria-hidden="true" />}
 
-      <aside className={`app-sidebar ${mobileOpen ? 'is-open' : ''}`} aria-label="Main navigation">
+      <aside className={`app-sidebar ${mobileOpen ? 'is-open' : ''} ${sidebarCollapsed ? 'is-collapsed' : ''}`} aria-label="Main navigation">
         <div className="sb-brand">
           <div className="sb-brand-mark">
             <img src="/vux-logo.png" alt="VUX AI" />
           </div>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <div className="sb-brand-name">VUX</div>
             <div className="sb-brand-sub">AI Studio</div>
           </div>
           <button
             type="button"
-            className="app-mobile-menu"
-            style={{ marginLeft: 'auto', display: mobileOpen ? 'grid' : undefined }}
+            className="sb-collapse-btn"
+            onClick={() => setSidebarCollapsed((v) => !v)}
+            aria-label={sidebarCollapsed ? 'Open sidebar' : 'Close sidebar'}
+            title={sidebarCollapsed ? 'Open sidebar' : 'Close sidebar'}
+          >
+            <PanelsTopLeft size={16} />
+          </button>
+          <button
+            type="button"
+            className="app-mobile-menu sb-mobile-close"
             onClick={() => setMobileOpen(false)}
             aria-label="Close menu"
           >
@@ -192,6 +208,15 @@ export function AppShell({
         <header className="topbar">
           <button type="button" className="app-mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open menu">
             <Menu size={18} />
+          </button>
+          <button
+            type="button"
+            className="tb-icon tb-sidebar-toggle"
+            onClick={() => setSidebarCollapsed((v) => !v)}
+            aria-label={sidebarCollapsed ? 'Open sidebar' : 'Close sidebar'}
+            title={sidebarCollapsed ? 'Open sidebar' : 'Close sidebar'}
+          >
+            <PanelsTopLeft size={17} />
           </button>
 
           <div className="tb-crumbs">
@@ -266,7 +291,7 @@ export function AppShell({
                   </button>
                   <button type="button" className="tb-menu-item" role="menuitem" onClick={onToggleTheme}>
                     {theme === 'dark' ? <Sun /> : <Moon />}
-                    Switch to {theme === 'dark' ? 'light' : 'dark'} theme
+                    {theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
                   </button>
                   <button type="button" className="tb-menu-item" role="menuitem" onClick={() => go('help')}>
                     <CircleHelp /> Help center
